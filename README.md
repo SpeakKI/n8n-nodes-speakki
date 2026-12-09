@@ -1,0 +1,184 @@
+# n8n-nodes-speakki
+
+This is an n8n community node package for [Speakki](https://speakki.de), the AI phone assistant platform for calls, WhatsApp and appointments.
+
+It contains two nodes:
+
+- **Speakki Trigger** starts a workflow when something happens in Speakki: a call starts or ends, an appointment is booked, a WhatsApp message arrives, and more. It can also answer the synchronous `call.starting` event, so your workflow can pass customer data to the assistant before it picks up.
+- **Speakki** starts outbound calls and reads conversations, contacts, appointments and assistants. It can also download media files from WhatsApp messages.
+
+[n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
+
+- [Installation](#installation)
+- [Credentials](#credentials)
+- [Trigger](#trigger)
+- [Answering call.starting](#answering-callstarting)
+- [Actions](#actions)
+- [Signature verification](#signature-verification)
+- [Examples](#examples)
+- [Compatibility](#compatibility)
+- [Resources](#resources)
+- [License](#license)
+
+## Installation
+
+Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation. In short: in n8n, go to **Settings > Community Nodes**, select **Install**, enter `n8n-nodes-speakki` and confirm.
+
+## Credentials
+
+You need a Speakki API key.
+
+1. In the Speakki dashboard, create an API key. It starts with `spk_live_`.
+2. In n8n, create a new **Speakki API** credential and paste the key into **API Key**.
+3. Leave **Base URL** at `https://api.speakki.de` unless Speakki support tells you otherwise.
+
+n8n checks the key with `GET /v1/me` when you save the credential. Requests are sent with the header `Authorization: Bearer <API key>`.
+
+Each API key may send 120 requests per minute. The nodes wait and retry automatically when Speakki answers with HTTP 429.
+
+## Trigger
+
+Add the **Speakki Trigger** node, pick the events and activate the workflow. The node registers a webhook in Speakki on activation and removes it on deactivation. You do not have to copy any URL.
+
+| Parameter | Description |
+| --- | --- |
+| Events | The events that start the workflow (see below). |
+| Respond | Only for `call.starting`: answer right away, or with the output of the last node. |
+| Options > Assistant Names or IDs | Only start the workflow for these assistants. Leave empty for all assistants. |
+| Options > Verify Signature | On by default. Rejects requests without a valid Speakki signature. |
+
+### Events
+
+| Event | When it fires |
+| --- | --- |
+| `call.starting` | A call is about to start. Speakki waits up to 4 seconds for your response. |
+| `call.started` | An assistant answered or placed a call. |
+| `call.ended` | A call ended, with summary, captured data and transcript (if recording is enabled). |
+| `appointment.booked` | An assistant booked an appointment. |
+| `appointment.rescheduled` | An appointment was moved to a new time. |
+| `appointment.canceled` | An appointment was canceled. |
+| `outbound_call.finished` | An outbound call was completed, not reached, blocked or canceled. |
+| `outbound_campaign.finished` | An outbound campaign was completed or canceled. |
+| `whatsapp.message.received` | A customer sent a WhatsApp message. |
+| `whatsapp.message.sent` | The assistant or your team sent a WhatsApp message. |
+| `whatsapp.capture.completed` | An assistant finished capturing data in a WhatsApp conversation. |
+| `whatsapp.handover` | An assistant handed a WhatsApp conversation over to your team. |
+
+### Output
+
+Every delivery has the same envelope, followed by the fields of the event:
+
+```json
+{
+  "version": 1,
+  "event": "call.ended",
+  "deliveryId": "6f1c2a9e-3b7d-4e5f-8a1c-9d2e4b6f8a13",
+  "occurredAt": "2026-11-16T09:02:15.000Z",
+  "test": false,
+  "organization": { "id": "b7e4d1c9-…", "name": "Example Plumbing" },
+  "agent": { "id": "5e2a9c1b-…", "name": "Reception" },
+  "call": { "…": "…" },
+  "webhookId": "msg_2c7Kx…"
+}
+```
+
+`webhookId` is the value of the `webhook-id` header. It stays the same when Speakki retries a delivery, so you can use it (or `deliveryId`) to skip duplicates. Deliveries sent with **Send test event** in the Speakki dashboard have `"test": true`.
+
+## Answering call.starting
+
+With `call.starting` your workflow can look up the caller, for example in your CRM, and tell the assistant who is calling before the call begins.
+
+1. Create a **separate workflow** that only listens to **Call Starting**. Other events in the same workflow would slow it down. A Speakki assistant can send `call.starting` to only one webhook; if another workflow already listens to it for the same assistant, activation fails with a message that says so.
+2. Set **Respond** to **When Last Node Finishes**.
+3. Make the **last node** of the workflow output one item whose JSON is the response.
+
+The response may contain these fields. All of them are optional:
+
+```json
+{
+  "variables": { "customer_number": "4711", "open_invoice": false },
+  "caller": { "name": "Nathan Smith" },
+  "greeting": "Hello Nathan, nice to hear from you again. How can I help?",
+  "instructions_append": "The caller is an existing customer with number 4711.",
+  "action": { "type": "forward", "number": "+4930123456789" }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `variables` | Values for the assistant. Each value is a string, number or boolean. |
+| `caller.name` | The caller's name, used by the assistant. |
+| `greeting` | Replaces the assistant's first sentence for this call. |
+| `instructions_append` | Extra instructions for this call only. |
+| `action` | `{ "type": "reject" }` declines the call. `{ "type": "forward", "number": "+49…" }` forwards it. |
+
+An empty object `{}` means "start the call normally".
+
+**Time limit:** Speakki waits at most **4 seconds**. If the workflow is slower, fails or returns invalid JSON, the call starts normally without your data. Keep lookups short and avoid slow nodes in this workflow.
+
+A complete example: in [`examples/call-starting-caller-lookup.json`](examples/call-starting-caller-lookup.json), a placeholder node looks up the customer by `call.callerPhone`, and an **Edit Fields** node in JSON mode builds the response:
+
+```js
+{{ JSON.stringify($json.found ? {
+  variables: { customer_number: $json.customerNumber, open_invoice: $json.openInvoice },
+  caller: { name: $json.firstName + ' ' + $json.lastName },
+  greeting: 'Hello ' + $json.firstName + ', nice to hear from you again. How can I help?'
+} : {}) }}
+```
+
+> The **Respond to Webhook** node only works after n8n's own Webhook, Form or Chat trigger, so this trigger uses **When Last Node Finishes** instead.
+
+## Actions
+
+| Resource | Operation | Description |
+| --- | --- | --- |
+| Outbound Call | Start | Let an assistant call a number now or at a planned time. Supports variables, metadata, retries and an idempotency key. |
+| Outbound Call | Get | Retrieve an outbound call with its status and attempts. |
+| Outbound Call | Get Many | List outbound calls, optionally by status or campaign. |
+| Conversation | Get | Retrieve a phone conversation, including its transcript when available. |
+| Conversation | Get Many | List inbound and outbound conversations, optionally by direction and time range. |
+| Contact | Get / Get Many | Read the phone book, optionally by exact phone number or search term. |
+| Appointment | Get / Get Many | Read appointments, optionally by time range and status. |
+| Assistant | Get Many | List assistants that are ready for outbound calls. |
+| WhatsApp Message | Download Media | Download the image, audio, video or document of a WhatsApp message into a binary field. |
+
+"Get Many" operations support **Return All** and **Limit** and follow Speakki's cursor pagination. Operations with many fields have a **Simplify** option that returns the ten most useful fields.
+
+Outbound calls follow Speakki's rules: only numbers in Germany, Austria and Switzerland, Monday to Saturday from 8:00 to 20:00 German time, one call per number and day. When Speakki declines a call, the node shows the reason.
+
+## Signature verification
+
+Speakki signs every delivery according to the [Standard Webhooks](https://www.standardwebhooks.com/) specification:
+
+- Headers: `webhook-id`, `webhook-timestamp` (Unix seconds) and `webhook-signature` (`v1,<base64>`, several signatures separated by spaces).
+- Signed content: `<webhook-id>.<webhook-timestamp>.<raw body>`, HMAC-SHA256 with the base64-decoded part of the signing secret after `whsec_`.
+- Deliveries older or newer than 5 minutes are rejected.
+
+The trigger receives the signing secret once when it creates the webhook and stores it in the workflow's static data. It checks the signature on the raw request body with a constant-time comparison. Invalid requests get HTTP 401 and do not start the workflow.
+
+Only turn **Verify Signature** off for debugging.
+
+## Examples
+
+Two workflows to import (**Workflows > Import from File**):
+
+- [`examples/call-ended-to-crm.json`](examples/call-ended-to-crm.json): `call.ended` → skip test events → map the most important fields → placeholder for your CRM.
+- [`examples/call-starting-caller-lookup.json`](examples/call-starting-caller-lookup.json): `call.starting` → look up the customer (placeholder) → respond with variables, caller name, greeting and extra instructions.
+
+After importing, select your Speakki credential in the trigger node.
+
+## Compatibility
+
+- Built with `@n8n/node-cli` 1.5 against `n8n-workflow` 3.5.
+- Tested in a local n8n 3.5.4 instance against a mock of the Speakki API: credential test, assistant list, webhook registration and removal, signature check and the `call.starting` response.
+- No runtime dependencies.
+
+## Resources
+
+- [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
+- [Speakki developer documentation](https://speakki.de/docs/entwickler/)
+- [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
+
+## License
+
+[MIT](LICENSE.md)
