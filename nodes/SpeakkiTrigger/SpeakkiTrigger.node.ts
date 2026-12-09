@@ -8,7 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeConnectionTypes } from 'n8n-workflow';
 
-import { getAssistants } from '../shared/methods';
+import { getWebhookAssistants } from '../shared/methods';
 import { CALL_STARTING_EVENT, SPEAKKI_EVENTS } from './events';
 import { verifyWebhookSignature } from './signature';
 import {
@@ -33,7 +33,8 @@ export class SpeakkiTrigger implements INodeType {
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{($parameter["events"] || []).join(", ")}}',
-		description: 'Starts the workflow when calls, appointments or WhatsApp messages happen in Speakki',
+		description:
+			'Starts the workflow when calls, appointments or WhatsApp messages happen in Speakki',
 		defaults: {
 			name: 'Speakki Trigger',
 		},
@@ -96,7 +97,7 @@ export class SpeakkiTrigger implements INodeType {
 						name: 'When Last Node Finishes',
 						value: 'lastNode',
 						description:
-							'Answer with the JSON of the first item of the last node, for example variables and a greeting',
+							'Answer with the JSON of the first item of the last node, for example variables, a greeting or an action to reject or forward the call',
 					},
 				],
 				description: "How to answer Speakki's 'Call Starting' request",
@@ -132,7 +133,7 @@ export class SpeakkiTrigger implements INodeType {
 						type: 'multiOptions',
 						default: [],
 						typeOptions: {
-							loadOptionsMethod: 'getAssistants',
+							loadOptionsMethod: 'getWebhookAssistants',
 						},
 						description:
 							'Only start the workflow for these assistants. Leave empty for all assistants. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
@@ -152,7 +153,7 @@ export class SpeakkiTrigger implements INodeType {
 
 	methods = {
 		loadOptions: {
-			getAssistants,
+			getWebhookAssistants,
 		},
 	};
 
@@ -194,7 +195,9 @@ export class SpeakkiTrigger implements INodeType {
 
 		const body = this.getBodyData();
 		const events = this.getNodeParameter('events', []) as string[];
-		const event = typeof body.event === 'string' ? body.event : undefined;
+		// Every body carries `event`; the `speakki-event` header is the fallback.
+		const event =
+			typeof body.event === 'string' ? body.event : firstHeader(headers['speakki-event']);
 		if (event === undefined || !events.includes(event)) {
 			return {};
 		}

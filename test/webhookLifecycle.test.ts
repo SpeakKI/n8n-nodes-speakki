@@ -1,5 +1,5 @@
 import type { IHookFunctions } from 'n8n-workflow';
-import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,17 +7,23 @@ import {
 	createSpeakkiWebhook,
 	deleteSpeakkiWebhook,
 } from '../nodes/SpeakkiTrigger/webhookLifecycle';
-import { createContext, createWebhookServer } from './helpers';
+import { createContext, createWebhookServer, webhookObject } from './helpers';
 
 const URL = 'https://n8n.example.com/webhook/abc/webhook';
 const asHook = (ctx: unknown) => ctx as IHookFunctions;
+
+const keyOf = (request: { options: { headers?: unknown } }) =>
+	(request.options.headers as Record<string, string>)['Idempotency-Key'];
 
 describe('create', () => {
 	it('registers a webhook for all assistants and stores ID and secret', async () => {
 		const server = createWebhookServer();
 		const { ctx, requests, staticData } = createContext({
 			handler: server.handler,
-			parameters: { events: ['call.started', 'call.ended', 'call.ended'], options: { assistantIds: [] } },
+			parameters: {
+				events: ['call.started', 'call.ended', 'call.ended'],
+				options: { assistantIds: [] },
+			},
 		});
 
 		await expect(createSpeakkiWebhook(asHook(ctx))).resolves.toBe(true);
@@ -29,15 +35,13 @@ describe('create', () => {
 		expect(options.baseURL).toBe('https://api.speakki.test');
 		expect(options.url).toBe('/v1/webhooks');
 		expect(options.body).toEqual({
-			name: 'n8n: Lead routing',
 			url: URL,
 			events: ['call.ended', 'call.started'],
-			allAssistants: true,
+			name: 'n8n: Lead routing',
+			all_assistants: true,
 			source: 'n8n',
 		});
-		expect((options.headers as Record<string, string>)['Idempotency-Key']).toMatch(
-			/^[0-9a-f-]{36}$/,
-		);
+		expect(keyOf(requests[0])).toMatch(/^n8n-[0-9a-f]{64}$/);
 		expect(staticData.webhookId).toBe('wh_1');
 		expect(staticData.secret).toMatch(/^whsec_/);
 	});
@@ -46,22 +50,109 @@ describe('create', () => {
 		const server = createWebhookServer();
 		const { ctx, requests } = createContext({
 			handler: server.handler,
-			parameters: { events: ['call.ended'], options: { assistantIds: ['b-assistant', 'a-assistant'] } },
+			parameters: {
+				events: ['call.ended'],
+				options: { assistantIds: ['b-assistant', 'a-assistant'] },
+			},
 		});
 
 		await createSpeakkiWebhook(asHook(ctx));
 
 		expect(requests[0].options.body).toMatchObject({
-			allAssistants: false,
-			agentIds: ['a-assistant', 'b-assistant'],
+			all_assistants: false,
+			assistant_ids: ['a-assistant', 'b-assistant'],
 		});
 	});
 
-	it('explains a 409 for call.starting', async () => {
+	it('keeps the name within 60 characters', async () => {
+		const server = createWebhookServer();
+		const { ctx, requests } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		ctx.getWorkflow = () => ({ id: 'wf-1', name: 'x'.repeat(200), active: true });
+
+		await createSpeakkiWebhook(asHook(ctx));
+
+		expect((requests[0].options.body as { name: string }).name.length).toBe(60);
+	});
+
+	it('uses a stable Idempotency-Key per workflow, node and subscription', async () => {
+		const keys: string[] = [];
+		for (const events of [['call.ended'], ['call.ended'], ['call.started']]) {
+			const { ctx, requests } = createContext({
+				handler: createWebhookServer().handler,
+				parameters: { events },
+			});
+			await createSpeakkiWebhook(asHook(ctx));
+			keys.push(keyOf(requests[0]));
+		}
+		expect(keys[0]).toBe(keys[1]);
+		expect(keys[2]).not.toBe(keys[0]);
+	});
+
+	it('keeps the stored secret when Speakki replays the same webhook (200)', async () => {
+		const server = createWebhookServer();
+		const first = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		await createSpeakkiWebhook(asHook(first.ctx));
+		const stored = { ...first.staticData };
+
+		const second = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+			staticData: { ...stored },
+		});
+		await expect(createSpeakkiWebhook(asHook(second.ctx))).resolves.toBe(true);
+
+		expect(second.requests.map((r) => r.options.method)).toEqual(['POST']);
+		expect(second.staticData).toEqual(stored);
+		expect(server.webhooks.size).toBe(1);
+	});
+
+	it('deletes and recreates a replayed webhook when the secret is missing', async () => {
+		const server = createWebhookServer();
+		const first = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		await createSpeakkiWebhook(asHook(first.ctx));
+
+		// Static data lost, e.g. the first response never reached n8n.
+		const second = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		await expect(createSpeakkiWebhook(asHook(second.ctx))).resolves.toBe(true);
+
+		expect(second.requests.map((r) => `${r.options.method} ${r.options.url}`)).toEqual([
+			'POST /v1/webhooks',
+			'DELETE /v1/webhooks/wh_1',
+			'POST /v1/webhooks',
+		]);
+		expect(keyOf(second.requests[2])).toBe(keyOf(second.requests[0]));
+		expect(second.staticData.webhookId).toBe('wh_2');
+		expect(second.staticData.secret).toMatch(/^whsec_/);
+		expect([...server.webhooks.keys()]).toEqual(['wh_2']);
+	});
+
+	it('explains a 409 conflict for call.starting with the names from details', async () => {
 		const server = createWebhookServer();
 		server.failCreateWith({
 			statusCode: 409,
-			body: { error: { code: 'conflict', message: 'call.starting ist schon vergeben.' } },
+			body: {
+				error: {
+					code: 'conflict',
+					message: 'call.starting ist für diesen Assistenten schon vergeben.',
+					details: {
+						endpoint_id: 'wh_other',
+						endpoint_name: 'Make Lookup',
+						assistant_name: 'Empfang',
+					},
+				},
+			},
 		});
 		const { ctx, staticData } = createContext({
 			handler: server.handler,
@@ -70,14 +161,21 @@ describe('create', () => {
 
 		const error = await createSpeakkiWebhook(asHook(ctx)).catch((e: unknown) => e);
 
-		expect(error).toBeInstanceOf(NodeOperationError);
-		expect((error as Error).message).toContain("Another webhook already receives 'Call Starting'");
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect((error as NodeApiError).httpCode).toBe('409');
+		expect((error as Error).message).toBe(
+			"The Speakki webhook 'Make Lookup' already receives 'Call Starting' for the assistant 'Empfang'",
+		);
+		expect((error as NodeApiError).description).toContain('only one webhook per assistant');
 		expect(staticData.webhookId).toBeUndefined();
 	});
 
-	it('passes other 409 responses on as API errors', async () => {
+	it('explains 422 limit_reached', async () => {
 		const server = createWebhookServer();
-		server.failCreateWith({ statusCode: 409, body: { error: { code: 'conflict', message: 'x' } } });
+		server.failCreateWith({
+			statusCode: 422,
+			body: { error: { code: 'limit_reached', message: 'Höchstens 20 Webhooks je Organisation.' } },
+		});
 		const { ctx } = createContext({
 			handler: server.handler,
 			parameters: { events: ['call.ended'] },
@@ -86,12 +184,38 @@ describe('create', () => {
 		const error = await createSpeakkiWebhook(asHook(ctx)).catch((e: unknown) => e);
 
 		expect(error).toBeInstanceOf(NodeApiError);
-		expect((error as NodeApiError).httpCode).toBe('409');
+		expect((error as NodeApiError).httpCode).toBe('422');
+		expect((error as Error).message).toBe(
+			'Your Speakki organization has reached the maximum number of webhooks',
+		);
+		expect((error as NodeApiError).description).toContain('up to 20 webhooks');
 	});
 
-	it('fails when the response has no secret', async () => {
+	it('names the missing scope on 403 insufficient_scope', async () => {
 		const server = createWebhookServer();
-		server.failCreateWith({ statusCode: 201, body: { id: 'wh_x' } });
+		server.failCreateWith({
+			statusCode: 403,
+			body: {
+				error: {
+					code: 'insufficient_scope',
+					message: 'Diesem API-Schlüssel fehlt die Berechtigung „webhooks:write“.',
+					details: { required_scope: 'webhooks:write' },
+				},
+			},
+		});
+		const { ctx } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+
+		await expect(createSpeakkiWebhook(asHook(ctx))).rejects.toThrow(
+			"The Speakki API key is missing the scope 'webhooks:write'",
+		);
+	});
+
+	it('fails when a 201 response has no secret', async () => {
+		const server = createWebhookServer();
+		server.failCreateWith({ statusCode: 201, body: webhookObject({ id: 'wh_x', url: URL }) });
 		const { ctx, staticData } = createContext({
 			handler: server.handler,
 			parameters: { events: ['call.ended'] },
@@ -142,7 +266,7 @@ describe('checkExists', () => {
 		id: 'wh_7',
 		url: URL,
 		events: ['call.ended'],
-		allAssistants: true,
+		all_assistants: true,
 		source: 'n8n',
 	};
 
@@ -197,8 +321,49 @@ describe('checkExists', () => {
 		expect(server.webhooks.has('wh_7')).toBe(false);
 	});
 
+	it('replaces a webhook that Speakki paused after failed deliveries', async () => {
+		const server = createWebhookServer([{ ...existing, status: 'auto_paused' }]);
+		const { ctx, staticData } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(checkWebhookExists(asHook(ctx))).resolves.toBe(false);
+		expect(server.webhooks.has('wh_7')).toBe(false);
+		expect(staticData).toEqual({});
+	});
+
+	it('keeps a webhook paused in the dashboard and logs a warning', async () => {
+		const server = createWebhookServer([{ ...existing, status: 'paused', enabled: false }]);
+		const { ctx } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(checkWebhookExists(asHook(ctx))).resolves.toBe(true);
+		expect(ctx.logger.warn).toHaveBeenCalled();
+	});
+
+	it('leaves webhooks from other sources alone', async () => {
+		const manual = { ...existing, id: 'wh_manual', source: 'manual' };
+		const server = createWebhookServer([manual]);
+		const { ctx } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+
+		await expect(checkWebhookExists(asHook(ctx))).resolves.toBe(false);
+		expect([...server.webhooks.keys()]).toEqual(['wh_manual']);
+	});
+
 	it('removes orphaned webhooks for this URL when nothing is stored', async () => {
-		const other = { ...existing, id: 'wh_other', url: 'https://n8n.example.com/webhook/other/webhook' };
+		const other = {
+			...existing,
+			id: 'wh_other',
+			url: 'https://n8n.example.com/webhook/other/webhook',
+		};
 		const server = createWebhookServer([existing, other]);
 		const { ctx } = createContext({
 			handler: server.handler,

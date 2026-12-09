@@ -30,12 +30,19 @@
 			"parameters": {
 				"assignments": {
 					"assignments": [
-						{ "id": "b1", "name": "phone", "value": "={{ $json.call?.callerPhone }}", "type": "string" },
+						{
+							"id": "b1",
+							"name": "phone",
+							"value": "={{ $json.call?.callerPhone }}",
+							"type": "string"
+						},
 						{ "id": "b2", "name": "found", "value": true, "type": "boolean" },
 						{ "id": "b3", "name": "firstName", "value": "Nathan", "type": "string" },
 						{ "id": "b4", "name": "lastName", "value": "Smith", "type": "string" },
 						{ "id": "b5", "name": "customerNumber", "value": "4711", "type": "string" },
-						{ "id": "b6", "name": "openInvoice", "value": false, "type": "boolean" }
+						{ "id": "b6", "name": "openInvoice", "value": false, "type": "boolean" },
+						{ "id": "b7", "name": "blocked", "value": false, "type": "boolean" },
+						{ "id": "b8", "name": "accountManagerPhone", "value": "", "type": "string" }
 					]
 				},
 				"options": {}
@@ -47,17 +54,21 @@
 			"type": "n8n-nodes-base.set",
 			"typeVersion": 3.4,
 			"position": [480, 0],
-			"notes": "The JSON of the first item of this last node is sent back to Speakki.",
+			"notes": "The JSON of the first item of this last node is sent back to Speakki. All fields are optional: variables, caller.name, greeting, instructions_append and action (reject, or forward to a number). An empty object starts the call unchanged.",
 			"parameters": {
 				"mode": "raw",
-				"jsonOutput": "={{ JSON.stringify($json.found ? {\n  variables: {\n    customer_number: $json.customerNumber,\n    open_invoice: $json.openInvoice\n  },\n  caller: { name: $json.firstName + ' ' + $json.lastName },\n  greeting: 'Hello ' + $json.firstName + ', nice to hear from you again. How can I help?',\n  instructions_append: 'The caller is an existing customer with number ' + $json.customerNumber + '.'\n} : {}) }}",
+				"jsonOutput": "={{ JSON.stringify($json.blocked ? { action: { type: 'reject' } } : $json.accountManagerPhone ? { action: { type: 'forward', number: $json.accountManagerPhone } } : $json.found ? {\n  variables: {\n    customer_number: $json.customerNumber,\n    open_invoice: $json.openInvoice\n  },\n  caller: { name: $json.firstName + ' ' + $json.lastName },\n  greeting: 'Hello ' + $json.firstName + ', nice to hear from you again. How can I help?',\n  instructions_append: 'The caller is an existing customer with number ' + $json.customerNumber + '.'\n} : {}) }}",
 				"options": {}
 			}
 		}
 	],
 	"connections": {
-		"Speakki Trigger": { "main": [[{ "node": "Look Up Customer (Placeholder)", "type": "main", "index": 0 }]] },
-		"Look Up Customer (Placeholder)": { "main": [[{ "node": "Build Speakki Response", "type": "main", "index": 0 }]] }
+		"Speakki Trigger": {
+			"main": [[{ "node": "Look Up Customer (Placeholder)", "type": "main", "index": 0 }]]
+		},
+		"Look Up Customer (Placeholder)": {
+			"main": [[{ "node": "Build Speakki Response", "type": "main", "index": 0 }]]
+		}
 	},
 	"settings": { "executionOrder": "v1" },
 	"pinData": {}

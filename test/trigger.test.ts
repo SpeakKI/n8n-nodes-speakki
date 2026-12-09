@@ -12,6 +12,7 @@ function deliver(options: {
 	sign?: boolean;
 	verifySignature?: boolean;
 	timestamp?: number;
+	eventHeader?: string;
 }) {
 	const rawBody = JSON.stringify(options.body);
 	const timestamp = String(options.timestamp ?? Math.floor(Date.now() / 1000));
@@ -20,12 +21,16 @@ function deliver(options: {
 		'webhook-id': webhookId,
 		'webhook-timestamp': timestamp,
 		'webhook-signature':
-			options.sign === false ? 'v1,invalid' : `v1,${signPayload(SECRET, webhookId, timestamp, rawBody)}`,
+			options.sign === false
+				? 'v1,invalid'
+				: `v1,${signPayload(SECRET, webhookId, timestamp, rawBody)}`,
 	};
+	if (options.eventHeader) headers['speakki-event'] = options.eventHeader;
 	const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() };
 	const parameters: IDataObject = {
 		events: options.events,
-		options: options.verifySignature === undefined ? {} : { verifySignature: options.verifySignature },
+		options:
+			options.verifySignature === undefined ? {} : { verifySignature: options.verifySignature },
 	};
 	const ctx = {
 		getHeaderData: () => headers,
@@ -80,6 +85,26 @@ describe('SpeakkiTrigger.webhook', () => {
 			sign: false,
 			verifySignature: false,
 		});
+
+		await expect(run).resolves.toHaveProperty('workflowData');
+	});
+
+	it('passes the snake_case body of outbound_call.finished through unchanged', async () => {
+		const body = {
+			event: 'outbound_call.finished',
+			created_at: '2026-12-09T10:00:00.000Z',
+			data: { id: 'call-1', status: 'completed', assistant_id: 'a-1' },
+		};
+		const { run } = deliver({ body, events: ['outbound_call.finished'] });
+
+		await expect(run).resolves.toEqual({
+			workflowData: [[{ json: { ...body, webhookId: 'msg_2abc' } }]],
+		});
+	});
+
+	it('falls back to the speakki-event header when the body has no event', async () => {
+		const body = { data: { id: 'x' } };
+		const { run } = deliver({ body, events: ['call.ended'], eventHeader: 'call.ended' });
 
 		await expect(run).resolves.toHaveProperty('workflowData');
 	});

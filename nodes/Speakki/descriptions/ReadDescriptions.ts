@@ -242,7 +242,7 @@ export const whatsappMessageFields: INodeProperties[] = [
 		'whatsappMessage',
 		['downloadMedia'],
 		'Message ID',
-		'The ID of the WhatsApp message, for example from the WhatsApp Message Received event',
+		'The ID of the WhatsApp message. In WhatsApp events it is in message.media.messageId.',
 	),
 	{
 		displayName: 'Put Output File in Field',

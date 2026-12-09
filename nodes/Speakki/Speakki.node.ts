@@ -8,7 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { jsonParse, NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { getAssistants, getPhoneNumbers, searchAssistants } from '../shared/methods';
+import { getPhoneNumbers, searchAssistants } from '../shared/methods';
 import {
 	createCall,
 	downloadMediaFile,
@@ -64,7 +64,8 @@ export class Speakki implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Start outbound calls and read conversations, contacts and appointments in Speakki',
+		description:
+			'Start outbound calls and read conversations, contacts and appointments in Speakki',
 		defaults: {
 			name: 'Speakki',
 		},
@@ -110,7 +111,6 @@ export class Speakki implements INodeType {
 
 	methods = {
 		loadOptions: {
-			getAssistants,
 			getPhoneNumbers,
 		},
 		listSearch: {
@@ -157,7 +157,8 @@ async function executeOperation(
 	operation: string,
 	i: number,
 ): Promise<INodeExecutionData[]> {
-	const json = (data: IDataObject[]): INodeExecutionData[] => data.map((entry) => ({ json: entry }));
+	const json = (data: IDataObject[]): INodeExecutionData[] =>
+		data.map((entry) => ({ json: entry }));
 	const limitFor = () =>
 		ctx.getNodeParameter('returnAll', i, false)
 			? undefined
@@ -234,20 +235,29 @@ async function executeOperation(
 			const binaryPropertyName = ctx.getNodeParameter('binaryPropertyName', i) as string;
 			const link = await getWhatsAppMediaLink(ctx, messageId);
 			if (!link?.url) {
-				throw new NodeOperationError(ctx.getNode(), 'This WhatsApp message has no media to download', {
-					itemIndex: i,
-					description: "Check the 'Message ID'. Only messages with an image, audio, video or document have media.",
-				});
+				throw new NodeOperationError(
+					ctx.getNode(),
+					'This WhatsApp message has no media to download',
+					{
+						itemIndex: i,
+						description:
+							"Check the 'Message ID'. Only messages with an image, audio, video or document have media.",
+					},
+				);
 			}
 			const file = await downloadMediaFile(ctx, link.url);
-			const binary = await ctx.helpers.prepareBinaryData(file, link.filename, link.mimeType);
+			const binary = await ctx.helpers.prepareBinaryData(
+				file,
+				link.filename ?? undefined,
+				link.mime_type ?? undefined,
+			);
 			return [
 				{
 					json: {
-						messageId,
-						filename: link.filename,
-						mimeType: link.mimeType,
-						sizeBytes: link.sizeBytes,
+						message_id: messageId,
+						filename: link.filename ?? binary.fileName ?? null,
+						mime_type: link.mime_type ?? binary.mimeType ?? null,
+						size_bytes: link.size_bytes ?? file.length,
 					},
 					binary: { [binaryPropertyName]: binary },
 				},
@@ -293,10 +303,14 @@ function buildCreateCallBody(ctx: IExecuteFunctions, i: number): CreateCallBody 
 		const metadata = toObject(additionalFields.metadata);
 		if (metadata && Object.keys(metadata).length > 0) body.metadata = metadata;
 	} catch {
-		throw new NodeOperationError(ctx.getNode(), "The 'Metadata (JSON)' field does not contain valid JSON", {
-			itemIndex: i,
-			description: 'Enter a JSON object, for example {"customerNumber": "4711"}.',
-		});
+		throw new NodeOperationError(
+			ctx.getNode(),
+			"The 'Metadata (JSON)' field does not contain valid JSON",
+			{
+				itemIndex: i,
+				description: 'Enter a JSON object, for example {"customerNumber": "4711"}.',
+			},
+		);
 	}
 
 	return body;

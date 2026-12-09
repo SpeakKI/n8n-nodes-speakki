@@ -1,17 +1,17 @@
-import { randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import type { IDataObject, IHookFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
 import {
-	buildApiError,
 	createWebhook,
 	deleteWebhook,
 	getWebhook,
 	listWebhooks,
+	WEBHOOK_NAME_MAX,
 	type CreateWebhookBody,
+	type CreateWebhookResult,
 	type SpeakkiWebhook,
 } from '../shared/SpeakkiApi';
-import { CALL_STARTING_EVENT } from './events';
 
 /** What the trigger keeps in `getWorkflowStaticData('node')`. */
 export interface SpeakkiWebhookStaticData extends IDataObject {
@@ -19,12 +19,10 @@ export interface SpeakkiWebhookStaticData extends IDataObject {
 	secret?: string;
 }
 
-const WEBHOOK_NAME_MAX = 100;
-
-interface DesiredSubscription {
+export interface DesiredSubscription {
 	url: string;
 	events: string[];
-	agentIds: string[];
+	assistantIds: string[];
 }
 
 function sorted(values: string[]): string[] {
@@ -58,15 +56,36 @@ function getDesiredSubscription(ctx: IHookFunctions): DesiredSubscription {
 			description: "Select at least one event in the 'Events' parameter.",
 		});
 	}
-	const agentIds = sorted((ctx.getNodeParameter('options.assistantIds', []) as string[]).filter(Boolean));
-	return { url, events, agentIds };
+	const assistantIds = sorted(
+		(ctx.getNodeParameter('options.assistantIds', []) as string[]).filter(Boolean),
+	);
+	return { url, events, assistantIds };
 }
 
 function matchesSubscription(webhook: SpeakkiWebhook, desired: DesiredSubscription): boolean {
 	if (webhook.url !== desired.url) return false;
 	if (!sameList(webhook.events, desired.events)) return false;
-	if (desired.agentIds.length === 0) return webhook.allAssistants !== false;
-	return webhook.allAssistants !== true && sameList(webhook.agentIds, desired.agentIds);
+	if (desired.assistantIds.length === 0) return webhook.all_assistants === true;
+	return webhook.all_assistants !== true && sameList(webhook.assistant_ids, desired.assistantIds);
+}
+
+/**
+ * Idempotency-Key for `POST /v1/webhooks`: stable for this workflow, node and
+ * subscription. A retried activation therefore never creates a second webhook.
+ * The subscription is part of the key because Speakki answers a repeated key
+ * with the webhook it created first; changed settings need a new key.
+ */
+export function webhookIdempotencyKey(ctx: IHookFunctions, desired: DesiredSubscription): string {
+	const workflowId = ctx.getWorkflow().id ?? '';
+	const nodeId = ctx.getNode().id ?? ctx.getNode().name;
+	const fingerprint = [
+		workflowId,
+		nodeId,
+		desired.url,
+		desired.events.join(','),
+		desired.assistantIds.join(','),
+	].join('|');
+	return `n8n-${createHash('sha256').update(fingerprint).digest('hex')}`;
 }
 
 /**
@@ -82,7 +101,7 @@ async function removeOrphanedWebhooks(ctx: IHookFunctions, url: string) {
 		return;
 	}
 	for (const webhook of webhooks) {
-		if (webhook.url === url && (webhook.source === undefined || webhook.source === 'n8n')) {
+		if (webhook.url === url && webhook.source === 'n8n') {
 			await deleteWebhook(ctx, webhook.id);
 		}
 	}
@@ -104,11 +123,18 @@ export async function checkWebhookExists(ctx: IHookFunctions): Promise<boolean> 
 		return false;
 	}
 
-	// Without the secret, or with outdated settings, start over with a new webhook.
-	if (!data.secret || !matchesSubscription(webhook, desired)) {
+	// Without the secret, with outdated settings, or paused by Speakki after
+	// failed deliveries, start over with a new webhook.
+	if (!data.secret || !matchesSubscription(webhook, desired) || webhook.status === 'auto_paused') {
 		await deleteWebhook(ctx, webhook.id);
 		clearStaticData(data);
 		return false;
+	}
+
+	if (webhook.status === 'paused') {
+		ctx.logger.warn(
+			'The Speakki webhook of this trigger is paused in the Speakki dashboard. Turn it on there to receive events.',
+		);
 	}
 
 	return true;
@@ -122,35 +148,39 @@ export async function createSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 	const workflowLabel = workflow.name ?? `workflow ${workflow.id ?? ''}`.trim();
 
 	const body: CreateWebhookBody = {
-		name: `n8n: ${workflowLabel}`.slice(0, WEBHOOK_NAME_MAX),
 		url: desired.url,
 		events: desired.events,
-		allAssistants: desired.agentIds.length === 0,
+		name: `n8n: ${workflowLabel}`.slice(0, WEBHOOK_NAME_MAX),
+		all_assistants: desired.assistantIds.length === 0,
 		source: 'n8n',
 	};
-	if (desired.agentIds.length > 0) body.agentIds = desired.agentIds;
+	if (desired.assistantIds.length > 0) body.assistant_ids = desired.assistantIds;
 
-	const result = await createWebhook(ctx, body, randomUUID());
-	if (result.conflict) {
-		if (desired.events.includes(CALL_STARTING_EVENT)) {
-			throw new NodeOperationError(
-				ctx.getNode(),
-				"Another webhook already receives 'Call Starting' for one of the selected assistants",
-				{
-					description:
-						'Speakki sends call.starting to only one webhook per assistant. Deactivate the other workflow that listens to call.starting, or remove its webhook in the Speakki dashboard, then activate this workflow again.',
-				},
-			);
+	// 409 conflict (call.starting taken) and 422 limit_reached throw a NodeApiError.
+	const key = webhookIdempotencyKey(ctx, desired);
+	let result: CreateWebhookResult = await createWebhook(ctx, body, key);
+
+	if (!result.created && result.webhook?.id) {
+		// Replay of an earlier create: Speakki does not send the secret again.
+		if (data.secret && data.webhookId === result.webhook.id) {
+			return true;
 		}
-		throw buildApiError(ctx.getNode(), result.statusCode, result.body);
+		// Without the secret the signature cannot be checked. Deleting frees the
+		// key, so the second request creates a new webhook with a new secret.
+		await deleteWebhook(ctx, result.webhook.id);
+		clearStaticData(data);
+		result = await createWebhook(ctx, body, key);
 	}
 
 	const { webhook } = result;
-	if (!webhook?.id || !webhook.secret) {
+	if (!result.created || !webhook?.id || !webhook.secret) {
 		throw new NodeOperationError(
 			ctx.getNode(),
 			'Speakki did not return the webhook ID and signing secret',
-			{ description: 'Try to activate the workflow again. If it keeps happening, contact Speakki support.' },
+			{
+				description:
+					'Try to activate the workflow again. If it keeps happening, contact Speakki support.',
+			},
 		);
 	}
 

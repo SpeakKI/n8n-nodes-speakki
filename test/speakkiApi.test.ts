@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	getMe,
+	getWebhookSamples,
+	getWhatsAppMediaLink,
 	listConversations,
+	listWebhookAssistants,
 	retryDelayMs,
 	speakkiApiRequestAllItems,
 } from '../nodes/shared/SpeakkiApi';
@@ -43,6 +46,82 @@ describe('speakkiApiRequest', () => {
 	});
 });
 
+describe('endpoints', () => {
+	it('reads GET /v1/me', async () => {
+		const me = {
+			organization: { id: 'org-1', name: 'Praxis Test' },
+			api_key: {
+				prefix: 'spk_live_ab12',
+				name: 'n8n',
+				scopes: ['webhooks:read', 'webhooks:write'],
+			},
+		};
+		const { ctx, requests } = createContext({ handler: () => ({ statusCode: 200, body: me }) });
+
+		await expect(getMe(asExecute(ctx))).resolves.toEqual(me);
+		expect(requests[0].options.url).toBe('/v1/me');
+	});
+
+	it('loads the trigger assistants from GET /v1/webhooks/assistants without paging', async () => {
+		const { ctx, requests } = createContext({
+			handler: () => ({ statusCode: 200, body: { data: [{ id: 'a-1', name: 'Empfang' }] } }),
+		});
+
+		await expect(listWebhookAssistants(asExecute(ctx))).resolves.toEqual([
+			{ id: 'a-1', name: 'Empfang' },
+		]);
+		expect(requests[0].options.url).toBe('/v1/webhooks/assistants');
+		expect(requests[0].options.qs).toBeUndefined();
+	});
+
+	it('unwraps the samples list', async () => {
+		const sample = { version: 1, event: 'call.ended', test: true };
+		const { ctx, requests } = createContext({
+			handler: () => ({ statusCode: 200, body: { data: [sample] } }),
+		});
+
+		await expect(getWebhookSamples(asExecute(ctx), 'call.ended')).resolves.toEqual([sample]);
+		expect(requests[0].options.qs).toEqual({ event: 'call.ended' });
+	});
+
+	it('explains 410 media_expired', async () => {
+		const { ctx } = createContext({
+			handler: () => ({
+				statusCode: 410,
+				body: { error: { code: 'media_expired', message: 'Die Datei ist nicht mehr verfügbar.' } },
+			}),
+		});
+
+		const error = await getWhatsAppMediaLink(asExecute(ctx), 'msg-1').catch((e: unknown) => e);
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect((error as NodeApiError).httpCode).toBe('410');
+		expect((error as Error).message).toBe('The WhatsApp media file is no longer available');
+	});
+
+	it('lists the accepted scopes when one of several is enough', async () => {
+		const { ctx } = createContext({
+			handler: () => ({
+				statusCode: 403,
+				body: {
+					error: {
+						code: 'insufficient_scope',
+						message: 'Diesem API-Schlüssel fehlt eine der Berechtigungen.',
+						details: {
+							required_scope: 'webhooks:read',
+							any_of_scopes: ['webhooks:read', 'webhooks:write'],
+						},
+					},
+				},
+			}),
+		});
+
+		await expect(listWebhookAssistants(asExecute(ctx))).rejects.toThrow(
+			"The Speakki API key needs one of the scopes 'webhooks:read' or 'webhooks:write'",
+		);
+	});
+});
+
 describe('pagination', () => {
 	const pages: Record<string, { data: Array<{ id: number }>; next_cursor: string | null }> = {
 		first: { data: [{ id: 1 }, { id: 2 }], next_cursor: 'c2' },
@@ -61,7 +140,10 @@ describe('pagination', () => {
 	it('follows next_cursor until the last page', async () => {
 		const { ctx, requests } = server();
 
-		const items = await listConversations(asExecute(ctx), { direction: 'inbound', from: undefined });
+		const items = await listConversations(asExecute(ctx), {
+			direction: 'inbound',
+			from: undefined,
+		});
 
 		expect(items.map((item) => item.id)).toEqual([1, 2, 3, 4, 5]);
 		expect(requests.map((r) => r.options.qs)).toEqual([

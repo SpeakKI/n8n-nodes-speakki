@@ -4,15 +4,19 @@ import type {
 	INodePropertyOptions,
 } from 'n8n-workflow';
 
-import { listAssistants, listPhoneNumbers } from './SpeakkiApi';
+import { listAssistants, listPhoneNumbers, listWebhookAssistants } from './SpeakkiApi';
 
-export async function getAssistants(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-	const assistants = await listAssistants(this);
+/** Trigger filter: every entry assistant, including inbound-only ones. */
+export async function getWebhookAssistants(
+	this: ILoadOptionsFunctions,
+): Promise<INodePropertyOptions[]> {
+	const assistants = await listWebhookAssistants(this);
 	return assistants
 		.map((assistant) => ({ name: assistant.name, value: assistant.id }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Start Outbound Call: only assistants that are ready for outbound calls. */
 export async function searchAssistants(
 	this: ILoadOptionsFunctions,
 	filter?: string,
@@ -27,7 +31,9 @@ export async function searchAssistants(
 	};
 }
 
-export async function getPhoneNumbers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+export async function getPhoneNumbers(
+	this: ILoadOptionsFunctions,
+): Promise<INodePropertyOptions[]> {
 	const numbers = await listPhoneNumbers(this);
 	return numbers.map((phoneNumber) => ({
 		name: phoneNumber.label ? `${phoneNumber.label} (${phoneNumber.number})` : phoneNumber.number,
