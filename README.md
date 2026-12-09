@@ -36,22 +36,26 @@ n8n checks the key with `GET /v1/me` when you save the credential. Requests are 
 
 **Recommended scopes** (permissions) for a key used with these nodes: `calls:read`, `calls:write`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write` and `whatsapp:read`.
 
+**Optional:** `campaigns:read`, only needed for the `outbound_campaign.finished` event.
+
 **Optional and sensitive:** `calls:control`. Only needed for the `call.starting` event. With it, Speakki sends the caller's number, the contact and the assistant's instructions (system prompt) to n8n before each call, and your workflow can influence the call. Only add it if you use `call.starting`.
 
 What each part needs:
 
-| Used for                                              | Scopes                                        |
-| ----------------------------------------------------- | --------------------------------------------- |
-| Speakki Trigger (always)                              | `webhooks:read` and `webhooks:write`          |
-| Trigger events `call.*`, `outbound_*`                 | additionally `calls:read`                     |
-| Trigger events `appointment.*`                        | additionally `appointments:read`              |
-| Trigger events `whatsapp.*`                           | additionally `whatsapp:read`                  |
-| Trigger event `call.starting`                         | additionally `calls:read` and `calls:control` |
-| Outbound Call: Get, Get Many; Conversation; Assistant | `calls:read`                                  |
-| Outbound Call: Start                                  | `calls:write`                                 |
-| Contact                                               | `contacts:read`                               |
-| Appointment                                           | `appointments:read`                           |
-| WhatsApp Message: Download Media                      | `whatsapp:read`                               |
+| Used for                                              | Scopes                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| Speakki Trigger (always)                              | `webhooks:read` and `webhooks:write`                           |
+| Trigger events `call.started`, `call.ended`           | additionally `calls:read` and `contacts:read`                  |
+| Trigger event `call.starting`                         | additionally `calls:read`, `contacts:read` and `calls:control` |
+| Trigger events `appointment.*`                        | additionally `appointments:read` and `contacts:read`           |
+| Trigger events `whatsapp.*`                           | additionally `whatsapp:read` and `contacts:read`               |
+| Trigger event `outbound_call.finished`                | additionally `calls:read`                                      |
+| Trigger event `outbound_campaign.finished`            | additionally `campaigns:read`                                  |
+| Outbound Call: Get, Get Many; Conversation; Assistant | `calls:read`                                                   |
+| Outbound Call: Start                                  | `calls:write`                                                  |
+| Contact                                               | `contacts:read`                                                |
+| Appointment                                           | `appointments:read`                                            |
+| WhatsApp Message: Download Media                      | `whatsapp:read`                                                |
 
 A webhook delivers the same data as the read API, so Speakki checks the read scope of every selected event when the trigger registers its webhook.
 
@@ -63,7 +67,7 @@ Each API key may send 120 requests per minute. Starting outbound calls and downl
 
 Add the **Speakki Trigger** node, pick the events and activate the workflow. The node registers a webhook in Speakki on activation and removes it on deactivation. You do not have to copy any URL.
 
-The webhook appears in the Speakki dashboard as `n8n: <workflow name>`. You can pause or delete it there, but change its events only in n8n. The trigger only deletes webhooks that n8n created; webhooks created in the dashboard stay untouched. If Speakki paused the webhook after several days of failed deliveries, deactivating and activating the workflow creates a fresh one. Speakki allows up to 20 webhooks per organization; activation fails with a clear message when the limit is reached.
+The webhook appears in the Speakki dashboard as `n8n: <workflow name>`. You can pause or delete it there, but change its events only in n8n. The trigger only deletes webhooks that n8n created; webhooks created in the dashboard stay untouched. Speakki lets only the API key that created a webhook delete it. If you switch the trigger to a credential with a different API key, the trigger registers a new webhook and cannot remove the old one; it logs a warning, and you should delete the old webhook in the Speakki dashboard (otherwise Speakki keeps sending events to it, which the trigger rejects because the signing secret no longer matches). If Speakki paused the webhook after several days of failed deliveries, deactivating and activating the workflow creates a fresh one. Speakki allows up to 20 webhooks per organization; activation fails with a clear message when the limit is reached.
 
 | Parameter                        | Description                                                                                                                                                                       |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

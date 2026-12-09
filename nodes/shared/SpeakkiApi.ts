@@ -186,6 +186,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 	plan_required: 'Speakki does not allow this request for your organization',
 	managed_in_dashboard:
 		'This Speakki webhook was created in the Speakki dashboard and can only be changed there',
+	managed_by_other_key: 'This Speakki webhook was created with a different API key',
 	invalid_request: 'Speakki rejected the request because some values are invalid',
 	not_found: 'The requested Speakki resource was not found',
 	assistant_not_found: 'One of the selected Speakki assistants was not found',
@@ -221,6 +222,8 @@ const ERROR_HINTS: Record<string, string> = {
 	plan_required: 'The API access may be turned off for your organization. Contact Speakki support.',
 	managed_in_dashboard:
 		'The Speakki Trigger only changes webhooks that n8n created. Edit or delete this webhook in the Speakki dashboard under Connections > Webhooks & API.',
+	managed_by_other_key:
+		'Only the API key that created a webhook can delete it. Use that key in the credential, or delete the webhook in the Speakki dashboard under Connections > Webhooks & API.',
 	assistant_not_found:
 		"Open 'Options > Assistant Names or IDs' and select the assistants again. An assistant may have been deleted or renamed.",
 	limit_reached:
@@ -468,10 +471,15 @@ export async function createWebhook(
 	return { created: response.statusCode === 201, webhook: response.body };
 }
 
-export type DeleteWebhookOutcome = 'deleted' | 'not_found' | 'managed_in_dashboard';
+export type DeleteWebhookOutcome =
+	| 'deleted'
+	| 'not_found'
+	| 'managed_in_dashboard'
+	| 'managed_by_other_key';
 
 /**
- * 404 (already gone) and 403 `managed_in_dashboard` (created in the Speakki
+ * 404 (already gone), 403 `managed_by_other_key` (created with a different
+ * API key; only that key may delete it) and 403 `managed_in_dashboard` (created in the Speakki
  * dashboard, the API may not delete it) are returned, other errors thrown.
  */
 export async function deleteWebhook(
@@ -486,7 +494,8 @@ export async function deleteWebhook(
 	);
 	if (response.statusCode === 404) return 'not_found';
 	if (response.statusCode === 403) {
-		if (response.body?.error?.code === 'managed_in_dashboard') return 'managed_in_dashboard';
+		const code = response.body?.error?.code;
+		if (code === 'managed_in_dashboard' || code === 'managed_by_other_key') return code;
 		throw buildApiError(ctx.getNode(), response.statusCode, response.body);
 	}
 	return 'deleted';

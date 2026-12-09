@@ -1,5 +1,5 @@
 import type { IHookFunctions } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -89,6 +89,42 @@ describe('create', () => {
 		}
 		expect(keys[0]).toBe(keys[1]);
 		expect(keys[2]).not.toBe(keys[0]);
+	});
+
+	it('uses a different Idempotency-Key per API key, without the key in clear text', async () => {
+		const keys: string[] = [];
+		for (const apiKey of ['spk_live_first', 'spk_live_second']) {
+			const { ctx, requests } = createContext({
+				handler: createWebhookServer().handler,
+				parameters: { events: ['call.ended'] },
+				apiKey,
+			});
+			await createSpeakkiWebhook(asHook(ctx));
+			keys.push(keyOf(requests[0]));
+		}
+		expect(keys[0]).not.toBe(keys[1]);
+		expect(keys.join()).not.toContain('spk_live');
+	});
+
+	it('explains when a replayed webhook belongs to a different API key', async () => {
+		const server = createWebhookServer();
+		const first = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		await createSpeakkiWebhook(asHook(first.ctx));
+		server.webhooks.get('wh_1')!.createdByOtherKey = true;
+
+		const second = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended'] },
+		});
+		const error = await createSpeakkiWebhook(asHook(second.ctx)).catch((e: unknown) => e);
+
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect((error as Error).message).toBe(
+			'Speakki returned a webhook that n8n is not allowed to replace',
+		);
 	});
 
 	it('keeps the stored secret when Speakki replays the same webhook (200)', async () => {
@@ -435,6 +471,24 @@ describe('delete', () => {
 		expect(server.webhooks.has('wh_7')).toBe(true);
 		expect(staticData).toEqual({});
 		expect(ctx.logger.warn).toHaveBeenCalled();
+	});
+
+	it('leaves a webhook created with a different API key alone and logs a warning', async () => {
+		const server = createWebhookServer([
+			{ id: 'wh_7', url: URL, events: ['call.ended'], createdByOtherKey: true },
+		]);
+		const { ctx, staticData } = createContext({
+			handler: server.handler,
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(deleteSpeakkiWebhook(asHook(ctx))).resolves.toBe(true);
+		expect(server.webhooks.has('wh_7')).toBe(true);
+		expect(staticData).toEqual({});
+		expect(ctx.logger.warn).toHaveBeenCalledWith(
+			expect.stringContaining('different Speakki API key'),
+			{ webhookId: 'wh_7' },
+		);
 	});
 
 	it('still fails on other 403 responses', async () => {

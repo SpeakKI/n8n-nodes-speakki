@@ -29,7 +29,7 @@ export class SpeakkiApi implements ICredentialType {
 		},
 		{
 			displayName:
-				"Recommended scopes: calls:read, calls:write, contacts:read, appointments:read, webhooks:read, webhooks:write and whatsapp:read. Optional and sensitive: calls:control, only needed for the Call Starting event. It lets n8n receive the caller's number, the contact and the assistant's instructions before each call. The connection test only checks that the key is valid, not its scopes.",
+				"Recommended scopes: calls:read, calls:write, contacts:read, appointments:read, webhooks:read, webhooks:write and whatsapp:read. Optional: campaigns:read, only for the Outbound Campaign Finished event. Optional and sensitive: calls:control, only needed for the Call Starting event. It lets n8n receive the caller's number, the contact and the assistant's instructions before each call. The connection test only checks that the key is valid, not its scopes.",
 			name: 'scopesNotice',
 			type: 'notice',
 			default: '',

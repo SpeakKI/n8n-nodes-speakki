@@ -30,6 +30,7 @@ export function createContext(options: {
 	staticData?: IDataObject;
 	webhookUrl?: string;
 	baseUrl?: string;
+	apiKey?: string;
 }) {
 	const requests: RecordedRequest[] = [];
 	const staticData: IDataObject = options.staticData ?? {};
@@ -49,7 +50,7 @@ export function createContext(options: {
 			return value === undefined ? fallback : value;
 		}),
 		getCredentials: vi.fn(async () => ({
-			apiKey: 'test-key',
+			apiKey: options.apiKey ?? 'test-key',
 			baseUrl: options.baseUrl ?? 'https://api.speakki.test/',
 		})),
 		logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -145,6 +146,17 @@ export function createWebhookServer(initial: IDataObject[] = []) {
 			if (method === 'DELETE') {
 				if (deleteResponse) return deleteResponse;
 				const existing = webhooks.get(id);
+				if (existing?.createdByOtherKey === true) {
+					return {
+						statusCode: 403,
+						body: {
+							error: {
+								code: 'managed_by_other_key',
+								message: 'Dieser Webhook wurde mit einem anderen API-Schlüssel angelegt.',
+							},
+						},
+					};
+				}
 				if (existing?.source === 'manual') {
 					return {
 						statusCode: 403,
