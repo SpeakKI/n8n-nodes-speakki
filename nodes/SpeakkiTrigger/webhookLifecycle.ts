@@ -102,9 +102,18 @@ async function removeOrphanedWebhooks(ctx: IHookFunctions, url: string) {
 	}
 	for (const webhook of webhooks) {
 		if (webhook.url === url && webhook.source === 'n8n') {
-			await deleteWebhook(ctx, webhook.id);
+			const outcome = await deleteWebhook(ctx, webhook.id);
+			if (outcome === 'managed_in_dashboard') warnManagedInDashboard(ctx, webhook.id);
 		}
 	}
+}
+
+/** Speakki refused to delete a webhook that was created in its dashboard. */
+function warnManagedInDashboard(ctx: IHookFunctions, webhookId: string) {
+	ctx.logger.warn(
+		'Speakki Trigger left a webhook alone that was created in the Speakki dashboard. Delete it there if it is no longer needed.',
+		{ webhookId },
+	);
 }
 
 /** `webhookMethods.default.checkExists` */
@@ -126,7 +135,8 @@ export async function checkWebhookExists(ctx: IHookFunctions): Promise<boolean> 
 	// Without the secret, with outdated settings, or paused by Speakki after
 	// failed deliveries, start over with a new webhook.
 	if (!data.secret || !matchesSubscription(webhook, desired) || webhook.status === 'auto_paused') {
-		await deleteWebhook(ctx, webhook.id);
+		const outcome = await deleteWebhook(ctx, webhook.id);
+		if (outcome === 'managed_in_dashboard') warnManagedInDashboard(ctx, webhook.id);
 		clearStaticData(data);
 		return false;
 	}
@@ -167,7 +177,17 @@ export async function createSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 		}
 		// Without the secret the signature cannot be checked. Deleting frees the
 		// key, so the second request creates a new webhook with a new secret.
-		await deleteWebhook(ctx, result.webhook.id);
+		const outcome = await deleteWebhook(ctx, result.webhook.id);
+		if (outcome === 'managed_in_dashboard') {
+			throw new NodeOperationError(
+				ctx.getNode(),
+				'Speakki returned a webhook that n8n is not allowed to replace',
+				{
+					description:
+						'The webhook was created in the Speakki dashboard. Delete it there under Connections > Webhooks & API, then activate this workflow again.',
+				},
+			);
+		}
 		clearStaticData(data);
 		result = await createWebhook(ctx, body, key);
 	}
@@ -194,7 +214,8 @@ export async function deleteSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 	const data = getStaticData(ctx);
 	if (data.webhookId) {
 		try {
-			await deleteWebhook(ctx, data.webhookId);
+			const outcome = await deleteWebhook(ctx, data.webhookId);
+			if (outcome === 'managed_in_dashboard') warnManagedInDashboard(ctx, data.webhookId);
 		} catch (error) {
 			// Keep the ID so the next activation can find and replace the webhook.
 			ctx.logger.error('Speakki Trigger could not delete its webhook', { error });

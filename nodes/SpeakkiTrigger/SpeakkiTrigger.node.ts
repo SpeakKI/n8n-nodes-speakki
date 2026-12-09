@@ -121,6 +121,18 @@ export class SpeakkiTrigger implements INodeType {
 				},
 			},
 			{
+				displayName:
+					"'Call Starting' needs an API key with the scope 'calls:control'. Speakki ignores 'action' (reject or forward) until you allow call actions for this webhook in the Speakki dashboard under Connections > Webhooks & API. They are off by default and reset when n8n creates the webhook again, for example after deactivating the workflow. Calls can only be forwarded to German and Austrian numbers, never to special or emergency numbers.",
+				name: 'callStartingActionsNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: {
+						events: [CALL_STARTING_EVENT],
+					},
+				},
+			},
+			{
 				displayName: 'Options',
 				name: 'options',
 				type: 'collection',

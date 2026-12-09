@@ -213,6 +213,38 @@ describe('create', () => {
 		);
 	});
 
+	it('lists every missing scope and explains calls:control', async () => {
+		const server = createWebhookServer();
+		server.failCreateWith({
+			statusCode: 403,
+			body: {
+				error: {
+					code: 'insufficient_scope',
+					message: 'Diesem API-Schlüssel fehlen die Berechtigungen „calls:read“, „calls:control“.',
+					details: {
+						required_scope: 'calls:read',
+						missing_scopes: ['calls:read', 'calls:control'],
+					},
+				},
+			},
+		});
+		const { ctx } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.starting'] },
+		});
+
+		const error = (await createSpeakkiWebhook(asHook(ctx)).catch(
+			(e: unknown) => e,
+		)) as NodeApiError;
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe(
+			"The Speakki API key is missing the scopes 'calls:read', 'calls:control'",
+		);
+		expect(error.description).toContain('Connections > Webhooks & API');
+		expect(error.description).toContain("'calls:control' is needed for the Call Starting event");
+	});
+
 	it('fails when a 201 response has no secret', async () => {
 		const server = createWebhookServer();
 		server.failCreateWith({ statusCode: 201, body: webhookObject({ id: 'wh_x', url: URL }) });
@@ -346,6 +378,20 @@ describe('checkExists', () => {
 		expect(ctx.logger.warn).toHaveBeenCalled();
 	});
 
+	it('replaces a stored webhook even if Speakki refuses to delete it', async () => {
+		const server = createWebhookServer([{ ...existing, source: 'manual' }]);
+		const { ctx, staticData } = createContext({
+			handler: server.handler,
+			parameters: { events: ['call.ended', 'call.started'] },
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(checkWebhookExists(asHook(ctx))).resolves.toBe(false);
+		expect(server.webhooks.has('wh_7')).toBe(true);
+		expect(staticData).toEqual({});
+		expect(ctx.logger.warn).toHaveBeenCalled();
+	});
+
 	it('leaves webhooks from other sources alone', async () => {
 		const manual = { ...existing, id: 'wh_manual', source: 'manual' };
 		const server = createWebhookServer([manual]);
@@ -376,6 +422,43 @@ describe('checkExists', () => {
 });
 
 describe('delete', () => {
+	it('leaves a webhook created in the dashboard alone and logs a warning', async () => {
+		const server = createWebhookServer([
+			{ id: 'wh_7', url: URL, events: ['call.ended'], source: 'manual' },
+		]);
+		const { ctx, staticData } = createContext({
+			handler: server.handler,
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(deleteSpeakkiWebhook(asHook(ctx))).resolves.toBe(true);
+		expect(server.webhooks.has('wh_7')).toBe(true);
+		expect(staticData).toEqual({});
+		expect(ctx.logger.warn).toHaveBeenCalled();
+	});
+
+	it('still fails on other 403 responses', async () => {
+		const server = createWebhookServer([{ id: 'wh_7', url: URL, events: ['call.ended'] }]);
+		server.failDeleteWith({
+			statusCode: 403,
+			body: {
+				error: {
+					code: 'insufficient_scope',
+					message: 'Diesem API-Schlüssel fehlt die Berechtigung „webhooks:write“.',
+					details: { required_scope: 'webhooks:write' },
+				},
+			},
+		});
+		const { ctx, staticData } = createContext({
+			handler: server.handler,
+			staticData: { webhookId: 'wh_7', secret: 'whsec_abc' },
+		});
+
+		await expect(deleteSpeakkiWebhook(asHook(ctx))).resolves.toBe(false);
+		expect(staticData.webhookId).toBe('wh_7');
+		expect(ctx.logger.error).toHaveBeenCalled();
+	});
+
 	it('deletes the webhook and clears static data', async () => {
 		const server = createWebhookServer([{ id: 'wh_7', url: URL, events: ['call.ended'] }]);
 		const { ctx, staticData } = createContext({

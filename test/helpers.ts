@@ -144,6 +144,18 @@ export function createWebhookServer(initial: IDataObject[] = []) {
 			}
 			if (method === 'DELETE') {
 				if (deleteResponse) return deleteResponse;
+				const existing = webhooks.get(id);
+				if (existing?.source === 'manual') {
+					return {
+						statusCode: 403,
+						body: {
+							error: {
+								code: 'managed_in_dashboard',
+								message: 'Dieser Webhook wurde im Dashboard angelegt.',
+							},
+						},
+					};
+				}
 				return webhooks.delete(id) ? { statusCode: 200, body: { deleted: true } } : notFound();
 			}
 		}

@@ -115,6 +115,17 @@ describe('SpeakkiTrigger.webhook', () => {
 		await expect(run).resolves.toEqual({});
 	});
 
+	it('shows the calls:control and call actions notice for call.starting', () => {
+		const notice = new SpeakkiTrigger().description.properties.find(
+			(property) => property.name === 'callStartingActionsNotice',
+		);
+		expect(notice?.type).toBe('notice');
+		expect(notice?.displayOptions?.show?.events).toEqual(['call.starting']);
+		expect(notice?.displayName).toContain("'calls:control'");
+		expect(notice?.displayName).toContain('allow call actions');
+		expect(notice?.displayName).toContain('German and Austrian numbers');
+	});
+
 	it('responds with the last node only when call.starting is selected', () => {
 		const [webhook] = new SpeakkiTrigger().description.webhooks ?? [];
 		expect(webhook.responseMode).toContain('"lastNode"');

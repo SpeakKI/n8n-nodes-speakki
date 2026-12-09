@@ -86,7 +86,7 @@ Der zweite Befehl prüft jetzt auch Provenance und die Quellen im Repo. Lokal li
 Bevor du einreichst, einmal in einer echten n8n-Instanz gegen die fertige Speakki-API (Staging) testen:
 
 1. In n8n unter **Settings → Community Nodes** `n8n-nodes-speakki` installieren.
-2. Credential anlegen und testen. Der API-Schlüssel braucht für den Trigger `webhooks:read` und `webhooks:write`, für die Aktionen je nach Ressource `calls:read`, `calls:write`, `contacts:read`, `appointments:read` und `whatsapp:read`.
+2. Credential anlegen und testen. Empfohlene Scopes (entspricht der n8n-Voreinstellung im Dashboard): `calls:read`, `calls:write`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write`, `whatsapp:read`. Für den Test von `call.starting` zusätzlich `calls:control` und danach im Dashboard am Webhook die Anruf-Aktionen erlauben, sonst wirken reject/forward nicht.
 3. Beide Beispiele aus `examples/` importieren, aktivieren und in Speakki einen Testanruf auslösen.
 4. Jede Aktion des Speakki-Nodes einmal ausführen.
 
@@ -146,7 +146,10 @@ Stand 09.12.2026: Der Node ist an die endgültigen Routen aus Etappe 1 angeglich
 
 Abgeglichen:
 
-- `GET /v1/me` liefert `{ organization: { id, name }, api_key: { prefix, name, scopes } }`. Der Credential-Test prüft nur, ob der Schlüssel gilt. Fehlt später eine Berechtigung, nennt die Fehlermeldung sie aus `details.required_scope` bzw. `details.any_of_scopes` (403 `insufficient_scope`).
+- `GET /v1/me` liefert `{ organization: { id, name }, api_key: { prefix, name, scopes } }`. Der Credential-Test prüft nur, ob der Schlüssel gilt. Fehlt später eine Berechtigung, nennt die Fehlermeldung alle fehlenden aus `details.missing_scopes` (sonst `any_of_scopes` bzw. `required_scope`) und verweist auf „Connections > Webhooks & API“ im Dashboard (403 `insufficient_scope`). Fehlt `calls:control`, erklärt ein Zusatz, wofür der Scope da ist und warum er sensibel ist.
+- Security-Review 09.12.2026: `POST /v1/webhooks` verlangt je Ereignis den Lese-Scope (`call.*`/`outbound_*` → `calls:read`, `appointment.*` → `appointments:read`, `whatsapp.*` → `whatsapp:read`), `call.starting` zusätzlich `calls:control`. `GET /v1/webhooks/samples` prüft den Lese-Scope ebenso (der Node ruft die Route nicht auf). Credential-Hinweis und README listen die empfohlenen Scopes und beschreiben `calls:control` als optional und sensibel.
+- `allow_call_actions` (nur lesend) steht im Webhook-Typ. Ohne Freigabe im Dashboard verwirft Speakki `action`. Der Trigger zeigt bei `call.starting` einen Hinweis (Scope, Freigabe im Dashboard, nur deutsche und österreichische Ziele, keine Sonder- oder Notrufnummern); README und Beispiel-Workflow ebenso. Weil n8n den Webhook beim Deaktivieren löscht und beim Aktivieren neu anlegt, ist die Freigabe danach wieder aus; das steht im Hinweis und in der README.
+- `DELETE /v1/webhooks/{id}` antwortet für im Dashboard angelegte Endpunkte mit 403 `managed_in_dashboard`. Der Node löscht ohnehin nur eigene (`source: n8n`); kommt der Code trotzdem, lässt er den Endpunkt stehen, schreibt eine Warnung ins Log und macht weiter (beim Ersetzen nach einer 200-Wiederholung bricht er mit klarer Meldung ab). Andere 403 bleiben Fehler.
 - Assistenten-Filter des Triggers kommt aus `GET /v1/webhooks/assistants` (`{ data: [{ id, name }] }`, alle Einstiegs-Assistenten, auch ohne ausgehende Anrufe). `GET /v1/assistants` nutzt nur noch „Outbound Call → Start“.
 - `POST /v1/webhooks` mit `{ url, events, name, all_assistants, assistant_ids?, source: "n8n" }` (Name höchstens 60 Zeichen). `Idempotency-Key` = `n8n-` + SHA-256 aus Workflow-ID, Node-ID, URL, Ereignissen und Assistenten. Damit ist er je Workflow und Node stabil; die Einstellungen gehören dazu, weil Speakki bei gleichem Schlüssel den zuerst angelegten Endpunkt zurückgibt.
   - 201 mit `secret`: ID und Secret landen in den Static Data des Nodes.
@@ -160,6 +163,8 @@ Abgeglichen:
 - `retry-after` kommt laut Vertrag in Sekunden; eigene Grenze 30/min für `POST /v1/calls` und den Medien-Download steht in README und Fehlerhinweis.
 
 Noch offen auf Backend-Seite (nicht im Node lösbar):
+
+- Die Anruf-Aktionen gehen bei jedem Neuanlegen verloren (Deaktivieren und Aktivieren, geänderte Ereignisse oder Assistenten). Für Kunden mit reject/forward ist das lästig. Denkbar wäre, dass das Backend die Freigabe bei gleichem Idempotency-Key oder gleicher URL übernimmt; das ist eine Produktentscheidung.
 
 - Bisher stellt das Backend nur `call.ended`, `outbound_call.finished` und `outbound_campaign.finished` wirklich zu. `call.starting`, `call.started`, `appointment.*` und `whatsapp.*` lassen sich abonnieren, kommen aber erst mit Etappe 2. Bis dahin ist der Trigger für diese Ereignisse nicht gegen echte Zustellungen getestet.
 - Der Voice-Agent setzt `variables` aus der `call.starting`-Antwort erst mit Etappe 2 als `custom.<name>` in den Prompt ein. Die README beschreibt den Zielzustand.

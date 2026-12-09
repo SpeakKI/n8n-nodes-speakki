@@ -102,6 +102,11 @@ export interface SpeakkiWebhook extends IDataObject {
 	last_delivery_at: string | null;
 	last_delivery_ok: boolean | null;
 	last_delivery_status: number | null;
+	/**
+	 * Read-only. Whether Speakki follows `action` (reject, forward) in the
+	 * call.starting response. Only the Speakki dashboard can turn it on.
+	 */
+	allow_call_actions?: boolean;
 	/** Only returned once, with status 201, by the create call. */
 	secret?: string;
 }
@@ -178,7 +183,9 @@ export function retryDelayMs(retryAfter: string | undefined, attempt: number): n
 const ERROR_MESSAGES: Record<string, string> = {
 	unauthorized: 'The Speakki API key is missing or invalid',
 	insufficient_scope: 'The Speakki API key does not have permission for this request',
-	plan_required: 'Your Speakki plan does not include this feature',
+	plan_required: 'Speakki does not allow this request for your organization',
+	managed_in_dashboard:
+		'This Speakki webhook was created in the Speakki dashboard and can only be changed there',
 	invalid_request: 'Speakki rejected the request because some values are invalid',
 	not_found: 'The requested Speakki resource was not found',
 	assistant_not_found: 'One of the selected Speakki assistants was not found',
@@ -189,11 +196,31 @@ const ERROR_MESSAGES: Record<string, string> = {
 	internal_error: 'Speakki could not process the request right now',
 };
 
+/** Every scope a Speakki API key can have that the nodes use. */
+export const SPEAKKI_SCOPES = {
+	callsRead: 'calls:read',
+	callsWrite: 'calls:write',
+	callsControl: 'calls:control',
+	contactsRead: 'contacts:read',
+	appointmentsRead: 'appointments:read',
+	webhooksRead: 'webhooks:read',
+	webhooksWrite: 'webhooks:write',
+	whatsappRead: 'whatsapp:read',
+} as const;
+
+const SCOPE_HINT =
+	'Create an API key with this scope in the Speakki dashboard under Connections > Webhooks & API, then update the API key in the Speakki credential.';
+
+const CALL_CONTROL_HINT =
+	"'calls:control' is needed for the Call Starting event. It is optional and sensitive: Speakki then sends the caller's number, the contact and the assistant's instructions to n8n before the call.";
+
 const ERROR_HINTS: Record<string, string> = {
 	unauthorized:
 		"Check the 'API Key' in the Speakki credential. It starts with spk_live_ and can be created in the Speakki dashboard.",
-	insufficient_scope:
-		'Create an API key with the required scope in the Speakki dashboard and update the credential.',
+	insufficient_scope: SCOPE_HINT,
+	plan_required: 'The API access may be turned off for your organization. Contact Speakki support.',
+	managed_in_dashboard:
+		'The Speakki Trigger only changes webhooks that n8n created. Edit or delete this webhook in the Speakki dashboard under Connections > Webhooks & API.',
 	assistant_not_found:
 		"Open 'Options > Assistant Names or IDs' and select the assistants again. An assistant may have been deleted or renamed.",
 	limit_reached:
@@ -207,10 +234,29 @@ const ERROR_HINTS: Record<string, string> = {
 
 const quote = (value: string) => `'${value}'`;
 
+const stringList = (value: unknown): string[] =>
+	Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+
+function scopesInError(details: IDataObject | undefined): string[] {
+	if (!details) return [];
+	return [
+		...stringList(details.missing_scopes),
+		...stringList(details.any_of_scopes),
+		...(typeof details.required_scope === 'string' ? [details.required_scope] : []),
+	];
+}
+
 /** Readable message for the error codes whose `details` carry useful names. */
 function messageFromDetails(code: string, details: IDataObject | undefined): string | undefined {
 	if (!details) return undefined;
 	if (code === 'insufficient_scope') {
+		const missing = stringList(details.missing_scopes);
+		if (missing.length > 1) {
+			return `The Speakki API key is missing the scopes ${missing.map(quote).join(', ')}`;
+		}
+		if (missing.length === 1) {
+			return `The Speakki API key is missing the scope ${quote(missing[0])}`;
+		}
 		const anyOf = Array.isArray(details.any_of_scopes)
 			? (details.any_of_scopes as unknown[]).filter(
 					(scope): scope is string => typeof scope === 'string',
@@ -253,7 +299,15 @@ export function buildApiError(node: INode, statusCode: number, body: unknown): N
 			: `Speakki answered with HTTP status ${statusCode}`);
 	const hint =
 		code === 'conflict' && detailMessage !== undefined ? CONFLICT_HINT : ERROR_HINTS[code];
-	const parts = [hint, serverMessage ? `Speakki says: ${serverMessage}` : undefined];
+	const callControlHint =
+		code === 'insufficient_scope' && scopesInError(details).includes(SPEAKKI_SCOPES.callsControl)
+			? CALL_CONTROL_HINT
+			: undefined;
+	const parts = [
+		hint,
+		callControlHint,
+		serverMessage ? `Speakki says: ${serverMessage}` : undefined,
+	];
 	const fields = details?.fields;
 	if (fields !== undefined) parts.push(`Fields: ${JSON.stringify(fields)}`);
 
@@ -414,12 +468,28 @@ export async function createWebhook(
 	return { created: response.statusCode === 201, webhook: response.body };
 }
 
-/** Returns `false` if the webhook was already gone (404). */
-export async function deleteWebhook(ctx: SpeakkiContext, id: string): Promise<boolean> {
-	const response = await speakkiApiRequestWithStatus(ctx, 'DELETE', SPEAKKI_PATHS.webhook(id), {
-		allowStatuses: [404],
-	});
-	return response.statusCode !== 404;
+export type DeleteWebhookOutcome = 'deleted' | 'not_found' | 'managed_in_dashboard';
+
+/**
+ * 404 (already gone) and 403 `managed_in_dashboard` (created in the Speakki
+ * dashboard, the API may not delete it) are returned, other errors thrown.
+ */
+export async function deleteWebhook(
+	ctx: SpeakkiContext,
+	id: string,
+): Promise<DeleteWebhookOutcome> {
+	const response = await speakkiApiRequestWithStatus<SpeakkiErrorBody>(
+		ctx,
+		'DELETE',
+		SPEAKKI_PATHS.webhook(id),
+		{ allowStatuses: [403, 404] },
+	);
+	if (response.statusCode === 404) return 'not_found';
+	if (response.statusCode === 403) {
+		if (response.body?.error?.code === 'managed_in_dashboard') return 'managed_in_dashboard';
+		throw buildApiError(ctx.getNode(), response.statusCode, response.body);
+	}
+	return 'deleted';
 }
 
 export async function getWebhookSamples(ctx: SpeakkiContext, event: string) {
