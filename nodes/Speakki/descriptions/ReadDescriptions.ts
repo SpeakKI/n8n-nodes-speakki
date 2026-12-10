@@ -32,7 +32,7 @@ export const appointmentOperations: INodeProperties[] = [
 			{
 				name: 'Get',
 				value: 'get',
-				description: 'Retrieve a appointment',
+				description: 'Retrieve an appointment',
 				action: 'Get appointment',
 			},
 			{

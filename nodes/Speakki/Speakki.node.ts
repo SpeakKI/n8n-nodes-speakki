@@ -8,6 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { jsonParse, NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
+import { toIsoDateTime } from '../shared/dateTime';
 import { getPhoneNumbers, searchAssistants } from '../shared/methods';
 import {
 	createCall,
@@ -39,15 +40,26 @@ import {
 } from './descriptions/ReadDescriptions';
 import { simplifyAppointment, simplifyCall, simplifyConversation } from './simplify';
 
-const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
-
-/** Speakki needs ISO 8601 with offset; n8n date fields may come without one. */
-function toIsoDateTime(value: unknown): string | undefined {
-	if (typeof value !== 'string' || value.trim() === '') return undefined;
-	const trimmed = value.trim();
-	if (HAS_OFFSET.test(trimmed)) return trimmed;
-	const parsed = new Date(trimmed);
-	return Number.isNaN(parsed.getTime()) ? trimmed : parsed.toISOString();
+/** Converts a date parameter using the workflow's time zone; fails with a clear message. */
+function dateTime(
+	ctx: IExecuteFunctions,
+	value: unknown,
+	label: string,
+	itemIndex: number,
+): string | undefined {
+	try {
+		return toIsoDateTime(value, ctx.getTimezone());
+	} catch {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`The value of "${label}" is not a valid date and time`,
+			{
+				itemIndex,
+				description:
+					'Use an ISO 8601 value such as 2026-12-10T09:30:00. Values without an offset are read in the time zone of the workflow.',
+			},
+		);
+	}
 }
 
 function toObject(value: unknown): IDataObject | undefined {
@@ -132,10 +144,7 @@ export class Speakki implements INodeType {
 				}
 			} catch (error) {
 				if (this.continueOnFail()) {
-					returnData.push({
-						json: { error: (error as Error).message },
-						pairedItem: { item: i },
-					});
+					returnData.push({ json: errorItem(error), pairedItem: { item: i } });
 					continue;
 				}
 				if (error instanceof NodeApiError) {
@@ -148,6 +157,16 @@ export class Speakki implements INodeType {
 
 		return [returnData];
 	}
+}
+
+/** Error item for "Continue on Fail": keeps the cause, not just the headline. */
+function errorItem(error: unknown): IDataObject {
+	const item: IDataObject = { error: (error as Error).message };
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) {
+		if (error.description) item.description = error.description;
+	}
+	if (error instanceof NodeApiError && error.httpCode) item.httpCode = error.httpCode;
+	return item;
 }
 
 /** Returns the output items (without pairedItem) for one input item. */
@@ -167,8 +186,8 @@ async function executeOperation(
 		ctx.getNodeParameter('simplify', i, true) ? fn(data) : data;
 	const dateFilters = (filters: IDataObject): IDataObject => ({
 		...filters,
-		from: toIsoDateTime(filters.from),
-		to: toIsoDateTime(filters.to),
+		from: dateTime(ctx, filters.from, 'From', i),
+		to: dateTime(ctx, filters.to, 'To', i),
 	});
 
 	const key = `${resource}:${operation}`;
@@ -296,7 +315,7 @@ function buildCreateCallBody(ctx: IExecuteFunctions, i: number): CreateCallBody 
 	if (additionalFields.retryDelayMinutes !== undefined) {
 		body.retry_delay_minutes = additionalFields.retryDelayMinutes as number;
 	}
-	const scheduledAt = toIsoDateTime(additionalFields.scheduledAt);
+	const scheduledAt = dateTime(ctx, additionalFields.scheduledAt, 'Scheduled At', i);
 	if (scheduledAt) body.scheduled_at = scheduledAt;
 
 	try {
