@@ -15,8 +15,8 @@
 		"webhook"
 	],
 	"author": {
-		"name": "Speakki",
-		"email": "REPLACE_WITH_MAINTAINER_EMAIL@speakki.de"
+		"name": "Marvin Ludwig",
+		"email": "dev@speakki.de"
 	},
 	"repository": {
 		"type": "git",
