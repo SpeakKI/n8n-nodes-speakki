@@ -58,6 +58,7 @@ export class SpeakkiApi implements ICredentialType {
 			baseURL: '={{$credentials.baseUrl}}',
 			url: '/v1/me',
 			method: 'GET',
+			timeout: 15000,
 		},
 	};
 }

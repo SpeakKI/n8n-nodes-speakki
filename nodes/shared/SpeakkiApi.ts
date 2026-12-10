@@ -21,6 +21,9 @@ import { NodeApiError, sleep } from 'n8n-workflow';
 export const CREDENTIAL_TYPE = 'speakkiApi';
 export const DEFAULT_BASE_URL = 'https://api.speakki.de';
 
+/** Without a timeout an unreachable API keeps the node in "Executing" forever. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
 /** Largest page size the list endpoints accept. */
 export const PAGE_SIZE_MAX = 100;
 
@@ -349,6 +352,7 @@ export async function speakkiApiRequestWithStatus<T = unknown>(
 		json: true,
 		returnFullResponse: true,
 		ignoreHttpStatusErrors: true,
+		timeout: REQUEST_TIMEOUT_MS,
 	};
 	if (options.body !== undefined) requestOptions.body = options.body;
 
@@ -612,6 +616,7 @@ export async function downloadMediaFile(ctx: IExecuteFunctions, url: string): Pr
 			url: absoluteUrl,
 			encoding: 'arraybuffer',
 			json: false,
+			timeout: REQUEST_TIMEOUT_MS,
 		})) as ArrayBuffer | Buffer;
 		return Buffer.from(data as ArrayBuffer);
 	}
@@ -624,6 +629,7 @@ async function downloadPresignedFile(ctx: IExecuteFunctions, url: string): Promi
 		url,
 		encoding: 'arraybuffer',
 		json: false,
+		timeout: REQUEST_TIMEOUT_MS,
 	})) as ArrayBuffer | Buffer;
 	return Buffer.from(data as ArrayBuffer);
 }
