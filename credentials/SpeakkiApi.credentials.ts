@@ -13,7 +13,7 @@ export class SpeakkiApi implements ICredentialType {
 
 	icon: Icon = { light: 'file:../icons/speakki.svg', dark: 'file:../icons/speakki.dark.svg' };
 
-	documentationUrl = 'https://github.com/SPEAKKI_GITHUB_ORG/n8n-nodes-speakki#credentials';
+	documentationUrl = 'https://github.com/SpeakKI/n8n-nodes-speakki#credentials';
 
 	properties: INodeProperties[] = [
 		{

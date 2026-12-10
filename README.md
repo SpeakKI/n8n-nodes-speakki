@@ -34,7 +34,7 @@ You need a Speakki API key.
 
 n8n checks the key with `GET /v1/me` when you save the credential. Requests are sent with the header `Authorization: Bearer <API key>`.
 
-**Recommended scopes** (permissions) for a key used with these nodes, as in the n8n preset of the Speakki dashboard: `calls:read`, `calls:write`, `campaigns:read`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write` and `whatsapp:read`. Older n8n keys may lack `campaigns:read`; they cannot subscribe to `outbound_campaign.finished`.
+**Recommended scopes** (permissions) for a key used with these nodes, as in the n8n preset of the Speakki dashboard: `calls:read`, `calls:write`, `campaigns:read`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write` and `whatsapp:read`.
 
 **Optional and sensitive:** `calls:control`. Only needed for the `call.starting` event. With it, Speakki sends the caller's number, the contact and the assistant's instructions (system prompt) to n8n before each call, and your workflow can influence the call. Only add it if you use `call.starting`.
 

@@ -6,12 +6,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://github.com/SPEAKKI_GITHUB_ORG/n8n-nodes-speakki#credentials"
+				"url": "https://github.com/SpeakKI/n8n-nodes-speakki#credentials"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://github.com/SPEAKKI_GITHUB_ORG/n8n-nodes-speakki#trigger"
+				"url": "https://github.com/SpeakKI/n8n-nodes-speakki#trigger"
 			}
 		]
 	}
