@@ -75,7 +75,7 @@ function matchesSubscription(webhook: SpeakkiWebhook, desired: DesiredSubscripti
  * Idempotency-Key for `POST /v1/webhooks`: stable for this workflow, node,
  * API key and subscription. A retried activation therefore never creates a
  * second webhook.
- * - The subscription is part of the key because Speakki answers a repeated
+ * - The subscription is part of the key because SpeakKI answers a repeated
  *   key with the webhook it created first; changed settings need a new key.
  * - The API key is part of it (only as input to the hash) because only the
  *   key that created a webhook may delete it. After switching the credential
@@ -109,7 +109,7 @@ async function removeOrphanedWebhooks(ctx: IHookFunctions, url: string) {
 	try {
 		webhooks = await listWebhooks(ctx);
 	} catch (error) {
-		ctx.logger.warn('Speakki Trigger could not list existing webhooks', { error });
+		ctx.logger.warn('SpeakKI Trigger could not list existing webhooks', { error });
 		return;
 	}
 	for (const webhook of webhooks) {
@@ -120,16 +120,16 @@ async function removeOrphanedWebhooks(ctx: IHookFunctions, url: string) {
 	}
 }
 
-/** Speakki refused to delete a webhook that n8n may not manage. */
+/** SpeakKI refused to delete a webhook that n8n may not manage. */
 function warnIfRefused(ctx: IHookFunctions, outcome: DeleteWebhookOutcome, webhookId: string) {
 	if (outcome === 'managed_in_dashboard') {
 		ctx.logger.warn(
-			'Speakki Trigger left a webhook alone that was created in the Speakki dashboard. Delete it there if it is no longer needed.',
+			'SpeakKI Trigger left a webhook alone that was created in the SpeakKI dashboard. Delete it there if it is no longer needed.',
 			{ webhookId },
 		);
 	} else if (outcome === 'managed_by_other_key') {
 		ctx.logger.warn(
-			'Speakki Trigger could not delete a webhook that was created with a different Speakki API key. Delete it in the Speakki dashboard under Connections > Webhooks & API, otherwise Speakki keeps sending events to it.',
+			'SpeakKI Trigger could not delete a webhook that was created with a different SpeakKI API key. Delete it in the SpeakKI dashboard under Connections > Webhooks & API, otherwise SpeakKI keeps sending events to it.',
 			{ webhookId },
 		);
 	}
@@ -151,7 +151,7 @@ export async function checkWebhookExists(ctx: IHookFunctions): Promise<boolean> 
 		return false;
 	}
 
-	// Without the secret, with outdated settings, or paused by Speakki after
+	// Without the secret, with outdated settings, or paused by SpeakKI after
 	// failed deliveries, start over with a new webhook.
 	if (!data.secret || !matchesSubscription(webhook, desired) || webhook.status === 'auto_paused') {
 		const outcome = await deleteWebhook(ctx, webhook.id);
@@ -162,7 +162,7 @@ export async function checkWebhookExists(ctx: IHookFunctions): Promise<boolean> 
 
 	if (webhook.status === 'paused') {
 		ctx.logger.warn(
-			'The Speakki webhook of this trigger is paused in the Speakki dashboard. Turn it on there to receive events.',
+			'The SpeakKI webhook of this trigger is paused in the SpeakKI dashboard. Turn it on there to receive events.',
 		);
 	}
 
@@ -190,7 +190,7 @@ export async function createSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 	let result: CreateWebhookResult = await createWebhook(ctx, body, key);
 
 	if (!result.created && result.webhook?.id) {
-		// Replay of an earlier create: Speakki does not send the secret again.
+		// Replay of an earlier create: SpeakKI does not send the secret again.
 		if (data.secret && data.webhookId === result.webhook.id) {
 			return true;
 		}
@@ -200,10 +200,10 @@ export async function createSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 		if (outcome === 'managed_in_dashboard' || outcome === 'managed_by_other_key') {
 			throw new NodeOperationError(
 				ctx.getNode(),
-				'Speakki returned a webhook that n8n is not allowed to replace',
+				'SpeakKI returned a webhook that n8n is not allowed to replace',
 				{
 					description:
-						'The webhook was created in the Speakki dashboard or with a different API key. Delete it in the Speakki dashboard under Connections > Webhooks & API, then activate this workflow again.',
+						'The webhook was created in the SpeakKI dashboard or with a different API key. Delete it in the SpeakKI dashboard under Connections > Webhooks & API, then activate this workflow again.',
 				},
 			);
 		}
@@ -215,10 +215,10 @@ export async function createSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 	if (!result.created || !webhook?.id || !webhook.secret) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			'Speakki did not return the webhook ID and signing secret',
+			'SpeakKI did not return the webhook ID and signing secret',
 			{
 				description:
-					'Try to activate the workflow again. If it keeps happening, contact Speakki support.',
+					'Try to activate the workflow again. If it keeps happening, contact SpeakKI support.',
 			},
 		);
 	}
@@ -237,7 +237,7 @@ export async function deleteSpeakkiWebhook(ctx: IHookFunctions): Promise<boolean
 			warnIfRefused(ctx, outcome, data.webhookId);
 		} catch (error) {
 			// Keep the ID so the next activation can find and replace the webhook.
-			ctx.logger.error('Speakki Trigger could not delete its webhook', { error });
+			ctx.logger.error('SpeakKI Trigger could not delete its webhook', { error });
 			return false;
 		}
 	}

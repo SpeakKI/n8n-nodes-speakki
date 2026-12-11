@@ -1,9 +1,9 @@
 {
-	"name": "Speakki: Answer Call Starting With Customer Data",
+	"name": "SpeakKI: Answer Call Starting With Customer Data",
 	"nodes": [
 		{
 			"id": "7c2d9e1f-4a5b-4c6d-8e7f-9a0b1c2d3e01",
-			"name": "Speakki Trigger",
+			"name": "SpeakKI Trigger",
 			"type": "n8n-nodes-speakki.speakkiTrigger",
 			"typeVersion": 1,
 			"position": [0, 0],
@@ -16,7 +16,7 @@
 			"credentials": {
 				"speakkiApi": {
 					"id": "",
-					"name": "Speakki account"
+					"name": "SpeakKI account"
 				}
 			}
 		},
@@ -26,7 +26,7 @@
 			"type": "n8n-nodes-base.set",
 			"typeVersion": 3.4,
 			"position": [240, 0],
-			"notes": "Replace with your CRM or database lookup by phone number. Keep it fast: Speakki waits at most 4 seconds. blocked and accountManagerPhone drive the reject and forward actions; they only take effect after you allow call actions in the Speakki dashboard.",
+			"notes": "Replace with your CRM or database lookup by phone number. Keep it fast: SpeakKI waits at most 4 seconds. blocked and accountManagerPhone drive the reject and forward actions; they only take effect after you allow call actions in the SpeakKI dashboard.",
 			"parameters": {
 				"assignments": {
 					"assignments": [
@@ -50,11 +50,11 @@
 		},
 		{
 			"id": "7c2d9e1f-4a5b-4c6d-8e7f-9a0b1c2d3e03",
-			"name": "Build Speakki Response",
+			"name": "Build SpeakKI Response",
 			"type": "n8n-nodes-base.set",
 			"typeVersion": 3.4,
 			"position": [480, 0],
-			"notes": "The JSON of the first item of this last node is sent back to Speakki. All fields are optional: variables, caller.name, greeting, instructions_append and action (reject, or forward to a number). An empty object starts the call unchanged. Speakki ignores action until you allow call actions for this webhook in the Speakki dashboard (Connections > Webhooks & API); forwarding only works to German and Austrian numbers, never to special or emergency numbers.",
+			"notes": "The JSON of the first item of this last node is sent back to SpeakKI. All fields are optional: variables, caller.name, greeting, instructions_append and action (reject, or forward to a number). An empty object starts the call unchanged. SpeakKI ignores action until you allow call actions for this webhook in the SpeakKI dashboard (Connections > Webhooks & API); forwarding only works to German and Austrian numbers, never to special or emergency numbers.",
 			"parameters": {
 				"mode": "raw",
 				"jsonOutput": "={{ JSON.stringify($json.blocked ? { action: { type: 'reject' } } : $json.accountManagerPhone ? { action: { type: 'forward', number: $json.accountManagerPhone } } : $json.found ? {\n  variables: {\n    customer_number: $json.customerNumber,\n    open_invoice: $json.openInvoice\n  },\n  caller: { name: $json.firstName + ' ' + $json.lastName },\n  greeting: 'Hello ' + $json.firstName + ', nice to hear from you again. How can I help?',\n  instructions_append: 'The caller is an existing customer with number ' + $json.customerNumber + '.'\n} : {}) }}",
@@ -63,11 +63,11 @@
 		}
 	],
 	"connections": {
-		"Speakki Trigger": {
+		"SpeakKI Trigger": {
 			"main": [[{ "node": "Look Up Customer (Placeholder)", "type": "main", "index": 0 }]]
 		},
 		"Look Up Customer (Placeholder)": {
-			"main": [[{ "node": "Build Speakki Response", "type": "main", "index": 0 }]]
+			"main": [[{ "node": "Build SpeakKI Response", "type": "main", "index": 0 }]]
 		}
 	},
 	"settings": { "executionOrder": "v1" },

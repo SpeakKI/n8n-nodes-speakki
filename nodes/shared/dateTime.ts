@@ -27,7 +27,7 @@ function zoneOffsetMs(utcMs: number, timeZone: string): number {
 }
 
 /**
- * Speakki needs ISO 8601 with an offset. n8n date fields often come without
+ * SpeakKI needs ISO 8601 with an offset. n8n date fields often come without
  * one; such values are wall-clock times in the workflow's time zone, not in
  * the time zone of the n8n process.
  *

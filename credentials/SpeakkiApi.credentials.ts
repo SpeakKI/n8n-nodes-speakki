@@ -9,7 +9,7 @@ import type {
 export class SpeakkiApi implements ICredentialType {
 	name = 'speakkiApi';
 
-	displayName = 'Speakki API';
+	displayName = 'SpeakKI API';
 
 	icon: Icon = { light: 'file:../icons/speakki.svg', dark: 'file:../icons/speakki.dark.svg' };
 
@@ -25,11 +25,11 @@ export class SpeakkiApi implements ICredentialType {
 			default: '',
 			placeholder: 'e.g. spk_live_...',
 			description:
-				'Create an API key in the Speakki dashboard under Connections > Webhooks & API. It starts with spk_live_.',
+				'Create an API key in the SpeakKI dashboard under Connections > Webhooks & API. It starts with spk_live_.',
 		},
 		{
 			displayName:
-				"Recommended scopes (the n8n preset in the Speakki dashboard): calls:read, calls:write, campaigns:read, contacts:read, appointments:read, webhooks:read, webhooks:write and whatsapp:read. Optional and sensitive: calls:control, only needed for the Call Starting event. It lets n8n receive the caller's number, the contact and the assistant's instructions before each call. The connection test only checks that the key is valid, not its scopes.",
+				"Recommended scopes (the n8n preset in the SpeakKI dashboard): calls:read, calls:write, campaigns:read, contacts:read, appointments:read, webhooks:read, webhooks:write and whatsapp:read. Optional and sensitive: calls:control, only needed for the Call Starting event. It lets n8n receive the caller's number, the contact and the assistant's instructions before each call. The connection test only checks that the key is valid, not its scopes.",
 			name: 'scopesNotice',
 			type: 'notice',
 			default: '',
@@ -40,7 +40,7 @@ export class SpeakkiApi implements ICredentialType {
 			type: 'string',
 			required: true,
 			default: 'https://api.speakki.de',
-			description: 'Only change this if Speakki support asks you to',
+			description: 'Only change this if SpeakKI support asks you to',
 		},
 	];
 

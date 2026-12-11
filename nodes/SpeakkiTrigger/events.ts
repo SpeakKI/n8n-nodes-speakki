@@ -1,9 +1,9 @@
 import type { INodePropertyOptions } from 'n8n-workflow';
 
-/** Synchronous event: Speakki waits for the HTTP response and uses its body. */
+/** Synchronous event: SpeakKI waits for the HTTP response and uses its body. */
 export const CALL_STARTING_EVENT = 'call.starting';
 
-/** Event types a Speakki webhook can subscribe to, sorted by name. */
+/** Event types a SpeakKI webhook can subscribe to, sorted by name. */
 export const SPEAKKI_EVENTS: INodePropertyOptions[] = [
 	{
 		name: 'Appointment Booked',
@@ -35,7 +35,7 @@ export const SPEAKKI_EVENTS: INodePropertyOptions[] = [
 		name: 'Call Starting (Respond With Caller Data)',
 		value: CALL_STARTING_EVENT,
 		description:
-			'A call is about to start. Speakki waits up to 4 seconds for your response, for example to pass customer data to the assistant.',
+			'A call is about to start. SpeakKI waits up to 4 seconds for your response, for example to pass customer data to the assistant.',
 	},
 	{
 		name: 'Outbound Call Finished',

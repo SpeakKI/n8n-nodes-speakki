@@ -1,5 +1,5 @@
 /**
- * Signature check for Speakki webhook deliveries, following the Standard
+ * Signature check for SpeakKI webhook deliveries, following the Standard
  * Webhooks specification (https://www.standardwebhooks.com/).
  *
  * Signed content: `${webhook-id}.${webhook-timestamp}.${raw body}`

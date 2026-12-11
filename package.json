@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-speakki",
 	"version": "0.1.0",
-	"description": "n8n nodes for Speakki: trigger workflows on calls, appointments and WhatsApp messages, answer call.starting with caller data, and start outbound calls",
+	"description": "n8n nodes for SpeakKI: trigger workflows on calls, appointments and WhatsApp messages, answer call.starting with caller data, and start outbound calls",
 	"license": "MIT",
 	"homepage": "https://github.com/SpeakKI/n8n-nodes-speakki#readme",
 	"keywords": [

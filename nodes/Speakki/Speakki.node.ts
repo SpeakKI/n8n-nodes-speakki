@@ -70,16 +70,16 @@ function toObject(value: unknown): IDataObject | undefined {
 
 export class Speakki implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Speakki',
+		displayName: 'SpeakKI',
 		name: 'speakki',
 		icon: { light: 'file:../../icons/speakki.svg', dark: 'file:../../icons/speakki.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Start outbound calls and read conversations, contacts and appointments in Speakki',
+			'Start outbound calls and read conversations, contacts and appointments in SpeakKI',
 		defaults: {
-			name: 'Speakki',
+			name: 'SpeakKI',
 		},
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],

@@ -131,7 +131,7 @@ export const callFields: INodeProperties[] = [
 				default: '',
 				placeholder: 'e.g. order-4711-reminder',
 				description:
-					'A unique key for this call. If the same key is sent again, Speakki returns the existing call instead of calling twice.',
+					'A unique key for this call. If the same key is sent again, SpeakKI returns the existing call instead of calling twice.',
 			},
 			{
 				displayName: 'Max Attempts',
@@ -139,7 +139,7 @@ export const callFields: INodeProperties[] = [
 				type: 'number',
 				default: 1,
 				typeOptions: { minValue: 1, maxValue: 3 },
-				description: 'How often Speakki tries to reach the number in total',
+				description: 'How often SpeakKI tries to reach the number in total',
 			},
 			{
 				displayName: 'Metadata (JSON)',
@@ -147,7 +147,7 @@ export const callFields: INodeProperties[] = [
 				type: 'json',
 				default: '{}',
 				description:
-					'Your own data. Speakki returns it unchanged with the call and in the Outbound Call Finished event.',
+					'Your own data. SpeakKI returns it unchanged with the call and in the Outbound Call Finished event.',
 			},
 			{
 				displayName: 'Retry Delay (Minutes)',

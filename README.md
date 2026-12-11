@@ -1,11 +1,11 @@
 # n8n-nodes-speakki
 
-This is an n8n community node package for [Speakki](https://speakki.de), the AI phone assistant platform for calls, WhatsApp and appointments.
+This is an n8n community node package for [SpeakKI](https://speakki.de), the AI phone assistant platform for calls, WhatsApp and appointments.
 
 It contains two nodes:
 
-- **Speakki Trigger** starts a workflow when something happens in Speakki: a call starts or ends, an appointment is booked, a WhatsApp message arrives, and more. It can also answer the synchronous `call.starting` event, so your workflow can pass customer data to the assistant before it picks up.
-- **Speakki** starts outbound calls and reads conversations, contacts, appointments and assistants. It can also download media files from WhatsApp messages.
+- **SpeakKI Trigger** starts a workflow when something happens in SpeakKI: a call starts or ends, an appointment is booked, a WhatsApp message arrives, and more. It can also answer the synchronous `call.starting` event, so your workflow can pass customer data to the assistant before it picks up.
+- **SpeakKI** starts outbound calls and reads conversations, contacts, appointments and assistants. It can also download media files from WhatsApp messages.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
 
@@ -26,23 +26,23 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Credentials
 
-You need a Speakki API key.
+You need a SpeakKI API key.
 
-1. In the Speakki dashboard, go to **Connections > Webhooks & API** and create an API key. It starts with `spk_live_`.
-2. In n8n, create a new **Speakki API** credential and paste the key into **API Key**.
-3. Leave **Base URL** at `https://api.speakki.de` unless Speakki support tells you otherwise.
+1. In the SpeakKI dashboard, go to **Connections > Webhooks & API** and create an API key. It starts with `spk_live_`.
+2. In n8n, create a new **SpeakKI API** credential and paste the key into **API Key**.
+3. Leave **Base URL** at `https://api.speakki.de` unless SpeakKI support tells you otherwise.
 
 n8n checks the key with `GET /v1/me` when you save the credential. Requests are sent with the header `Authorization: Bearer <API key>`.
 
-**Recommended scopes** (permissions) for a key used with these nodes, as in the n8n preset of the Speakki dashboard: `calls:read`, `calls:write`, `campaigns:read`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write` and `whatsapp:read`.
+**Recommended scopes** (permissions) for a key used with these nodes, as in the n8n preset of the SpeakKI dashboard: `calls:read`, `calls:write`, `campaigns:read`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write` and `whatsapp:read`.
 
-**Optional and sensitive:** `calls:control`. Only needed for the `call.starting` event. With it, Speakki sends the caller's number, the contact and the assistant's instructions (system prompt) to n8n before each call, and your workflow can influence the call. Only add it if you use `call.starting`.
+**Optional and sensitive:** `calls:control`. Only needed for the `call.starting` event. With it, SpeakKI sends the caller's number, the contact and the assistant's instructions (system prompt) to n8n before each call, and your workflow can influence the call. Only add it if you use `call.starting`.
 
 What each part needs:
 
 | Used for                                              | Scopes                                                         |
 | ----------------------------------------------------- | -------------------------------------------------------------- |
-| Speakki Trigger (always)                              | `webhooks:read` and `webhooks:write`                           |
+| SpeakKI Trigger (always)                              | `webhooks:read` and `webhooks:write`                           |
 | Trigger events `call.started`, `call.ended`           | additionally `calls:read` and `contacts:read`                  |
 | Trigger event `call.starting`                         | additionally `calls:read`, `contacts:read` and `calls:control` |
 | Trigger events `appointment.*`                        | additionally `appointments:read` and `contacts:read`           |
@@ -55,30 +55,30 @@ What each part needs:
 | Appointment                                           | `appointments:read`                                            |
 | WhatsApp Message: Download Media                      | `whatsapp:read`                                                |
 
-A webhook delivers the same data as the read API, so Speakki checks the read scope of every selected event when the trigger registers its webhook.
+A webhook delivers the same data as the read API, so SpeakKI checks the read scope of every selected event when the trigger registers its webhook.
 
-The credential test only checks that the key is valid. If a scope is missing, the node's error lists the missing scopes, for example "The Speakki API key is missing the scopes 'calls:read', 'calls:control'", and explains where to create a key with them.
+The credential test only checks that the key is valid. If a scope is missing, the node's error lists the missing scopes, for example "The SpeakKI API key is missing the scopes 'calls:read', 'calls:control'", and explains where to create a key with them.
 
-Each API key may send 120 requests per minute. Starting outbound calls and downloading WhatsApp media have their own limit of 30 requests per minute each. The nodes wait and retry automatically when Speakki answers with HTTP 429.
+Each API key may send 120 requests per minute. Starting outbound calls and downloading WhatsApp media have their own limit of 30 requests per minute each. The nodes wait and retry automatically when SpeakKI answers with HTTP 429.
 
 ## Trigger
 
-Add the **Speakki Trigger** node, pick the events and activate the workflow. The node registers a webhook in Speakki on activation and removes it on deactivation. You do not have to copy any URL.
+Add the **SpeakKI Trigger** node, pick the events and activate the workflow. The node registers a webhook in SpeakKI on activation and removes it on deactivation. You do not have to copy any URL.
 
-The webhook appears in the Speakki dashboard as `n8n: <workflow name>`. You can pause or delete it there, but change its events only in n8n. The trigger only deletes webhooks that n8n created; webhooks created in the dashboard stay untouched. Speakki lets only the API key that created a webhook delete it. If you switch the trigger to a credential with a different API key, the trigger registers a new webhook and cannot remove the old one; it logs a warning, and you should delete the old webhook in the Speakki dashboard (otherwise Speakki keeps sending events to it, which the trigger rejects because the signing secret no longer matches). If Speakki paused the webhook after several days of failed deliveries, deactivating and activating the workflow creates a fresh one. Speakki allows up to 20 webhooks per organization; activation fails with a clear message when the limit is reached.
+The webhook appears in the SpeakKI dashboard as `n8n: <workflow name>`. You can pause or delete it there, but change its events only in n8n. The trigger only deletes webhooks that n8n created; webhooks created in the dashboard stay untouched. SpeakKI lets only the API key that created a webhook delete it. If you switch the trigger to a credential with a different API key, the trigger registers a new webhook and cannot remove the old one; it logs a warning, and you should delete the old webhook in the SpeakKI dashboard (otherwise SpeakKI keeps sending events to it, which the trigger rejects because the signing secret no longer matches). If SpeakKI paused the webhook after several days of failed deliveries, deactivating and activating the workflow creates a fresh one. SpeakKI allows up to 20 webhooks per organization; activation fails with a clear message when the limit is reached.
 
 | Parameter                        | Description                                                                                                                                                                       |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Events                           | The events that start the workflow (see below).                                                                                                                                   |
 | Respond                          | Only for `call.starting`: answer right away, or with the output of the last node.                                                                                                 |
 | Options > Assistant Names or IDs | Only start the workflow for these assistants. Leave empty for all assistants. The list shows every assistant that answers calls or chats, including those without outbound calls. |
-| Options > Verify Signature       | On by default. Rejects requests without a valid Speakki signature.                                                                                                                |
+| Options > Verify Signature       | On by default. Rejects requests without a valid SpeakKI signature.                                                                                                                |
 
 ### Events
 
 | Event                        | When it fires                                                                       |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
-| `call.starting`              | A call is about to start. Speakki waits up to 4 seconds for your response.          |
+| `call.starting`              | A call is about to start. SpeakKI waits up to 4 seconds for your response.          |
 | `call.started`               | An assistant answered or placed a call.                                             |
 | `call.ended`                 | A call ended, with summary, captured data and transcript (if recording is enabled). |
 | `appointment.booked`         | An assistant booked an appointment.                                                 |
@@ -95,7 +95,7 @@ The webhook appears in the Speakki dashboard as `n8n: <workflow name>`. You can 
 
 The output item is the JSON body of the delivery plus `webhookId`. There are two body formats.
 
-**`outbound_call.finished` and `outbound_campaign.finished`** keep the format of the Speakki API (snake_case). `data` is the same object as `GET /v1/calls/{id}` or the campaign in the API:
+**`outbound_call.finished` and `outbound_campaign.finished`** keep the format of the SpeakKI API (snake_case). `data` is the same object as `GET /v1/calls/{id}` or the campaign in the API:
 
 ```json
 {
@@ -128,19 +128,19 @@ The output item is the JSON body of the delivery plus `webhookId`. There are two
 }
 ```
 
-`webhookId` is the value of the `webhook-id` header. It stays the same when Speakki retries a delivery, so you can use it (or `deliveryId`) to skip duplicates. Deliveries sent with **Send test event** in the Speakki dashboard have `"test": true`.
+`webhookId` is the value of the `webhook-id` header. It stays the same when SpeakKI retries a delivery, so you can use it (or `deliveryId`) to skip duplicates. Deliveries sent with **Send test event** in the SpeakKI dashboard have `"test": true`.
 
-WhatsApp events with a file contain `message.media.messageId`. Pass it to **Speakki > WhatsApp Message > Download Media** to get the file.
+WhatsApp events with a file contain `message.media.messageId`. Pass it to **SpeakKI > WhatsApp Message > Download Media** to get the file.
 
 ## Answering call.starting
 
 With `call.starting` your workflow can look up the caller, for example in your CRM, and tell the assistant who is calling before the call begins.
 
 1. Use an API key with the scope `calls:control` (see [Credentials](#credentials)).
-2. Create a **separate workflow** that only listens to **Call Starting**. Other events in the same workflow would slow it down. A Speakki assistant can send `call.starting` to only one webhook; if another workflow already listens to it for the same assistant, activation fails with a message that says so.
+2. Create a **separate workflow** that only listens to **Call Starting**. Other events in the same workflow would slow it down. A SpeakKI assistant can send `call.starting` to only one webhook; if another workflow already listens to it for the same assistant, activation fails with a message that says so.
 3. Set **Respond** to **When Last Node Finishes**.
 4. Make the **last node** of the workflow output one item whose JSON is the response.
-5. Only if you want to reject or forward calls: activate the workflow, then allow **call actions** for its webhook in the Speakki dashboard under **Connections > Webhooks & API**. This cannot be done through the API.
+5. Only if you want to reject or forward calls: activate the workflow, then allow **call actions** for its webhook in the SpeakKI dashboard under **Connections > Webhooks & API**. This cannot be done through the API.
 
 The request contains the envelope plus `greeting`, `instructions`, `language`, `tools`, `call` (`interactionId`, `callId`, `direction`, `callerPhone`, `calleePhone`, `startedAt`, `dashboardUrl`) and `contact` (or `null` for unknown callers).
 
@@ -162,13 +162,13 @@ The response may contain these fields. All of them are optional:
 | `caller.name`         | The caller's name, used by the assistant (up to 100 characters).                                                                                                                                                                                                            |
 | `greeting`            | Replaces the assistant's first sentence for this call (up to 1000 characters).                                                                                                                                                                                              |
 | `instructions_append` | Extra instructions for this call only (up to 8000 characters).                                                                                                                                                                                                              |
-| `action`              | `{ "type": "reject" }` declines the call. `{ "type": "forward", "number": "+49…" }` forwards it (number up to 32 characters). Only works after you allowed call actions for the webhook in the Speakki dashboard; otherwise Speakki ignores it.                             |
+| `action`              | `{ "type": "reject" }` declines the call. `{ "type": "forward", "number": "+49…" }` forwards it (number up to 32 characters). Only works after you allowed call actions for the webhook in the SpeakKI dashboard; otherwise SpeakKI ignores it.                             |
 
-**Call actions:** They are off by default. Allow them once for the webhook in the Speakki dashboard (Connections > Webhooks & API); the webhook object shows the setting as `allow_call_actions` (read-only). Speakki remembers the permission for the exact webhook URL (the production URL of the trigger node). When n8n creates the webhook again with the same URL, for example after deactivating and activating the workflow or after changing events or assistants, it starts with call actions on, as long as the API key has `calls:control`. Test executions use n8n's test URL, which is a different URL, so call actions stay off there. Turning the setting off or deleting the webhook in the dashboard removes the remembered permission. Calls can only be forwarded to German and Austrian numbers, never to special, premium-rate or emergency numbers. Outbound calls ignore `action`.
+**Call actions:** They are off by default. Allow them once for the webhook in the SpeakKI dashboard (Connections > Webhooks & API); the webhook object shows the setting as `allow_call_actions` (read-only). SpeakKI remembers the permission for the exact webhook URL (the production URL of the trigger node). When n8n creates the webhook again with the same URL, for example after deactivating and activating the workflow or after changing events or assistants, it starts with call actions on, as long as the API key has `calls:control`. Test executions use n8n's test URL, which is a different URL, so call actions stay off there. Turning the setting off or deleting the webhook in the dashboard removes the remembered permission. Calls can only be forwarded to German and Austrian numbers, never to special, premium-rate or emergency numbers. Outbound calls ignore `action`.
 
-An empty object `{}` means "start the call normally". Speakki checks each field on its own: an invalid or unknown field is dropped, the valid ones are still used.
+An empty object `{}` means "start the call normally". SpeakKI checks each field on its own: an invalid or unknown field is dropped, the valid ones are still used.
 
-**Time limit:** Speakki waits at most **4 seconds**. If the workflow is slower, fails or returns invalid JSON, the call starts normally without your data. Keep lookups short and avoid slow nodes in this workflow.
+**Time limit:** SpeakKI waits at most **4 seconds**. If the workflow is slower, fails or returns invalid JSON, the call starts normally without your data. Keep lookups short and avoid slow nodes in this workflow.
 
 A complete example: in [`examples/call-starting-caller-lookup.json`](examples/call-starting-caller-lookup.json), a placeholder node looks up the customer by `call.callerPhone`, and an **Edit Fields** node in JSON mode builds the response:
 
@@ -202,15 +202,15 @@ A complete example: in [`examples/call-starting-caller-lookup.json`](examples/ca
 | Assistant        | Get Many       | List assistants that are ready for outbound calls.                                                                                                                  |
 | WhatsApp Message | Download Media | Download the image, audio, video or document of a WhatsApp message into a binary field. The JSON output has `message_id`, `filename`, `mime_type` and `size_bytes`. |
 
-"Get Many" operations support **Return All** and **Limit** and follow Speakki's cursor pagination. Operations with many fields have a **Simplify** option that returns the ten most useful fields.
+"Get Many" operations support **Return All** and **Limit** and follow SpeakKI's cursor pagination. Operations with many fields have a **Simplify** option that returns the ten most useful fields.
 
 WhatsApp deletes media files after a while. If the file is gone, the node fails with "The WhatsApp media file is no longer available" (HTTP 410), so download files soon after the message arrives.
 
-Outbound calls follow Speakki's rules: only numbers in Germany, Austria and Switzerland, Monday to Saturday from 8:00 to 20:00 German time, one call per number and day. When Speakki declines a call, the node shows the reason.
+Outbound calls follow SpeakKI's rules: only numbers in Germany, Austria and Switzerland, Monday to Saturday from 8:00 to 20:00 German time, one call per number and day. When SpeakKI declines a call, the node shows the reason.
 
 ## Signature verification
 
-Speakki signs every delivery according to the [Standard Webhooks](https://www.standardwebhooks.com/) specification:
+SpeakKI signs every delivery according to the [Standard Webhooks](https://www.standardwebhooks.com/) specification:
 
 - Headers: `webhook-id`, `webhook-timestamp` (Unix seconds) and `webhook-signature` (`v1,<base64>`, several signatures separated by spaces).
 - Signed content: `<webhook-id>.<webhook-timestamp>.<raw body>`, HMAC-SHA256 with the base64-decoded part of the signing secret after `whsec_`.
@@ -228,18 +228,18 @@ Two workflows to import (**Workflows > Import from File**):
 - [`examples/call-ended-to-crm.json`](examples/call-ended-to-crm.json): `call.ended` → skip test events → map the most important fields → placeholder for your CRM.
 - [`examples/call-starting-caller-lookup.json`](examples/call-starting-caller-lookup.json): `call.starting` → look up the customer (placeholder) → reject blocked callers, forward VIP callers, or respond with variables, caller name, greeting and extra instructions.
 
-After importing, select your Speakki credential in the trigger node.
+After importing, select your SpeakKI credential in the trigger node.
 
 ## Compatibility
 
 - Built with `@n8n/node-cli` 1.5 against `n8n-workflow` 3.5.
-- Tested in a local n8n 3.5.4 instance against a mock of the Speakki API: credential test, assistant list, webhook registration and removal, signature check and the `call.starting` response.
+- Tested in a local n8n 3.5.4 instance against a mock of the SpeakKI API: credential test, assistant list, webhook registration and removal, signature check and the `call.starting` response.
 - No runtime dependencies.
 
 ## Resources
 
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
-- [Speakki developer documentation](https://speakki.de/docs/entwickler/)
+- [SpeakKI developer documentation](https://speakki.de/docs/entwickler/)
 - [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
 
 ## License

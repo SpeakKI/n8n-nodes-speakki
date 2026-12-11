@@ -1,8 +1,8 @@
 /**
- * Speakki REST API client.
+ * SpeakKI REST API client.
  *
  * Every path, request shape and response shape the nodes rely on lives in this
- * file, so changes to the Speakki API only need to be made here.
+ * file, so changes to the SpeakKI API only need to be made here.
  */
 import type {
 	IDataObject,
@@ -106,15 +106,15 @@ export interface SpeakkiWebhook extends IDataObject {
 	last_delivery_ok: boolean | null;
 	last_delivery_status: number | null;
 	/**
-	 * Read-only. Whether Speakki follows `action` (reject, forward) in the
-	 * call.starting response. Only the Speakki dashboard can turn it on.
+	 * Read-only. Whether SpeakKI follows `action` (reject, forward) in the
+	 * call.starting response. Only the SpeakKI dashboard can turn it on.
 	 */
 	allow_call_actions?: boolean;
 	/** Only returned once, with status 201, by the create call. */
 	secret?: string;
 }
 
-/** Longest webhook name Speakki accepts. */
+/** Longest webhook name SpeakKI accepts. */
 export const WEBHOOK_NAME_MAX = 60;
 
 export interface CreateWebhookBody extends IDataObject {
@@ -184,23 +184,23 @@ export function retryDelayMs(retryAfter: string | undefined, attempt: number): n
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-	unauthorized: 'The Speakki API key is missing or invalid',
-	insufficient_scope: 'The Speakki API key does not have permission for this request',
-	plan_required: 'Speakki does not allow this request for your organization',
+	unauthorized: 'The SpeakKI API key is missing or invalid',
+	insufficient_scope: 'The SpeakKI API key does not have permission for this request',
+	plan_required: 'SpeakKI does not allow this request for your organization',
 	managed_in_dashboard:
-		'This Speakki webhook was created in the Speakki dashboard and can only be changed there',
-	managed_by_other_key: 'This Speakki webhook was created with a different API key',
-	invalid_request: 'Speakki rejected the request because some values are invalid',
-	not_found: 'The requested Speakki resource was not found',
-	assistant_not_found: 'One of the selected Speakki assistants was not found',
-	conflict: 'The request conflicts with the current state in Speakki',
-	limit_reached: 'Your Speakki organization has reached the maximum number of webhooks',
+		'This SpeakKI webhook was created in the SpeakKI dashboard and can only be changed there',
+	managed_by_other_key: 'This SpeakKI webhook was created with a different API key',
+	invalid_request: 'SpeakKI rejected the request because some values are invalid',
+	not_found: 'The requested SpeakKI resource was not found',
+	assistant_not_found: 'One of the selected SpeakKI assistants was not found',
+	conflict: 'The request conflicts with the current state in SpeakKI',
+	limit_reached: 'Your SpeakKI organization has reached the maximum number of webhooks',
 	media_expired: 'The WhatsApp media file is no longer available',
-	rate_limited: 'Too many requests to Speakki',
-	internal_error: 'Speakki could not process the request right now',
+	rate_limited: 'Too many requests to SpeakKI',
+	internal_error: 'SpeakKI could not process the request right now',
 };
 
-/** Every scope a Speakki API key can have that the nodes use. */
+/** Every scope a SpeakKI API key can have that the nodes use. */
 export const SPEAKKI_SCOPES = {
 	callsRead: 'calls:read',
 	callsWrite: 'calls:write',
@@ -213,24 +213,24 @@ export const SPEAKKI_SCOPES = {
 } as const;
 
 const SCOPE_HINT =
-	'Create an API key with this scope in the Speakki dashboard under Connections > Webhooks & API, then update the API key in the Speakki credential.';
+	'Create an API key with this scope in the SpeakKI dashboard under Connections > Webhooks & API, then update the API key in the SpeakKI credential.';
 
 const CALL_CONTROL_HINT =
-	"'calls:control' is needed for the Call Starting event. It is optional and sensitive: Speakki then sends the caller's number, the contact and the assistant's instructions to n8n before the call.";
+	"'calls:control' is needed for the Call Starting event. It is optional and sensitive: SpeakKI then sends the caller's number, the contact and the assistant's instructions to n8n before the call.";
 
 const ERROR_HINTS: Record<string, string> = {
 	unauthorized:
-		"Check the 'API Key' in the Speakki credential. It starts with spk_live_ and can be created in the Speakki dashboard.",
+		"Check the 'API Key' in the SpeakKI credential. It starts with spk_live_ and can be created in the SpeakKI dashboard.",
 	insufficient_scope: SCOPE_HINT,
-	plan_required: 'The API access may be turned off for your organization. Contact Speakki support.',
+	plan_required: 'The API access may be turned off for your organization. Contact SpeakKI support.',
 	managed_in_dashboard:
-		'The Speakki Trigger only changes webhooks that n8n created. Edit or delete this webhook in the Speakki dashboard under Connections > Webhooks & API.',
+		'The SpeakKI Trigger only changes webhooks that n8n created. Edit or delete this webhook in the SpeakKI dashboard under Connections > Webhooks & API.',
 	managed_by_other_key:
-		'Only the API key that created a webhook can delete it. Use that key in the credential, or delete the webhook in the Speakki dashboard under Connections > Webhooks & API.',
+		'Only the API key that created a webhook can delete it. Use that key in the credential, or delete the webhook in the SpeakKI dashboard under Connections > Webhooks & API.',
 	assistant_not_found:
 		"Open 'Options > Assistant Names or IDs' and select the assistants again. An assistant may have been deleted or renamed.",
 	limit_reached:
-		'Speakki allows up to 20 webhooks per organization. Deactivate workflows you no longer need, or delete unused webhooks in the Speakki dashboard under Connections, then try again.',
+		'SpeakKI allows up to 20 webhooks per organization. Deactivate workflows you no longer need, or delete unused webhooks in the SpeakKI dashboard under Connections, then try again.',
 	media_expired:
 		'WhatsApp deletes media files after a while. Download the file soon after the message arrives.',
 	rate_limited:
@@ -258,10 +258,10 @@ function messageFromDetails(code: string, details: IDataObject | undefined): str
 	if (code === 'insufficient_scope') {
 		const missing = stringList(details.missing_scopes);
 		if (missing.length > 1) {
-			return `The Speakki API key is missing the scopes ${missing.map(quote).join(', ')}`;
+			return `The SpeakKI API key is missing the scopes ${missing.map(quote).join(', ')}`;
 		}
 		if (missing.length === 1) {
-			return `The Speakki API key is missing the scope ${quote(missing[0])}`;
+			return `The SpeakKI API key is missing the scope ${quote(missing[0])}`;
 		}
 		const anyOf = Array.isArray(details.any_of_scopes)
 			? (details.any_of_scopes as unknown[]).filter(
@@ -269,10 +269,10 @@ function messageFromDetails(code: string, details: IDataObject | undefined): str
 				)
 			: [];
 		if (anyOf.length > 1) {
-			return `The Speakki API key needs one of the scopes ${anyOf.map(quote).join(' or ')}`;
+			return `The SpeakKI API key needs one of the scopes ${anyOf.map(quote).join(' or ')}`;
 		}
 		if (typeof details.required_scope === 'string') {
-			return `The Speakki API key is missing the scope ${quote(details.required_scope)}`;
+			return `The SpeakKI API key is missing the scope ${quote(details.required_scope)}`;
 		}
 	}
 	if (code === 'conflict') {
@@ -281,16 +281,16 @@ function messageFromDetails(code: string, details: IDataObject | undefined): str
 		const assistant =
 			typeof details.assistant_name === 'string' ? ` ${quote(details.assistant_name)}` : '';
 		if (endpoint !== '' || assistant !== '') {
-			return `The Speakki webhook${endpoint} already receives 'Call Starting' for the assistant${assistant}`;
+			return `The SpeakKI webhook${endpoint} already receives 'Call Starting' for the assistant${assistant}`;
 		}
 	}
 	return undefined;
 }
 
 const CONFLICT_HINT =
-	'Speakki sends call.starting to only one webhook per assistant. Deactivate the other workflow that listens to call.starting, or delete its webhook in the Speakki dashboard under Connections, then activate this workflow again.';
+	'SpeakKI sends call.starting to only one webhook per assistant. Deactivate the other workflow that listens to call.starting, or delete its webhook in the SpeakKI dashboard under Connections, then activate this workflow again.';
 
-/** Builds an n8n API error from a Speakki error response. */
+/** Builds an n8n API error from a SpeakKI error response. */
 export function buildApiError(node: INode, statusCode: number, body: unknown): NodeApiError {
 	const parsed = (typeof body === 'object' && body !== null ? body : {}) as SpeakkiErrorBody;
 	const code = parsed.error?.code ?? '';
@@ -301,8 +301,8 @@ export function buildApiError(node: INode, statusCode: number, body: unknown): N
 		detailMessage ??
 		ERROR_MESSAGES[code] ??
 		(code !== ''
-			? `Speakki declined the request (${code})`
-			: `Speakki answered with HTTP status ${statusCode}`);
+			? `SpeakKI declined the request (${code})`
+			: `SpeakKI answered with HTTP status ${statusCode}`);
 	const hint =
 		code === 'conflict' && detailMessage !== undefined ? CONFLICT_HINT : ERROR_HINTS[code];
 	const callControlHint =
@@ -312,7 +312,7 @@ export function buildApiError(node: INode, statusCode: number, body: unknown): N
 	const parts = [
 		hint,
 		callControlHint,
-		serverMessage ? `Speakki says: ${serverMessage}` : undefined,
+		serverMessage ? `SpeakKI says: ${serverMessage}` : undefined,
 	];
 	const fields = details?.fields;
 	if (fields !== undefined) parts.push(`Fields: ${JSON.stringify(fields)}`);
@@ -458,7 +458,7 @@ export interface CreateWebhookResult {
 
 /**
  * 201 = new webhook including its signing secret. 200 = a webhook was already
- * created with this Idempotency-Key; Speakki returns it without the secret.
+ * created with this Idempotency-Key; SpeakKI returns it without the secret.
  * 409 `conflict` and 422 `limit_reached` throw a NodeApiError.
  */
 export async function createWebhook(
@@ -483,7 +483,7 @@ export type DeleteWebhookOutcome =
 
 /**
  * 404 (already gone), 403 `managed_by_other_key` (created with a different
- * API key; only that key may delete it) and 403 `managed_in_dashboard` (created in the Speakki
+ * API key; only that key may delete it) and 403 `managed_in_dashboard` (created in the SpeakKI
  * dashboard, the API may not delete it) are returned, other errors thrown.
  */
 export async function deleteWebhook(
@@ -604,7 +604,7 @@ export async function getWhatsAppMediaLink(ctx: SpeakkiContext, messageId: strin
 
 /**
  * Downloads a short-lived media link. The link is expected to be pre-signed,
- * so the API key is only sent when it points at the Speakki API itself.
+ * so the API key is only sent when it points at the SpeakKI API itself.
  */
 export async function downloadMediaFile(ctx: IExecuteFunctions, url: string): Promise<Buffer> {
 	const credentials = await ctx.getCredentials(CREDENTIAL_TYPE);

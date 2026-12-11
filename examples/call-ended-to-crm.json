@@ -1,9 +1,9 @@
 {
-	"name": "Speakki: Call Ended to CRM",
+	"name": "SpeakKI: Call Ended to CRM",
 	"nodes": [
 		{
 			"id": "0b6b5f4e-7a8c-4f0e-9a51-1d3c2f6e8a01",
-			"name": "Speakki Trigger",
+			"name": "SpeakKI Trigger",
 			"type": "n8n-nodes-speakki.speakkiTrigger",
 			"typeVersion": 1,
 			"position": [0, 0],
@@ -15,7 +15,7 @@
 			"credentials": {
 				"speakkiApi": {
 					"id": "",
-					"name": "Speakki account"
+					"name": "SpeakKI account"
 				}
 			}
 		},
@@ -73,7 +73,7 @@
 		}
 	],
 	"connections": {
-		"Speakki Trigger": { "main": [[{ "node": "Skip Test Events", "type": "main", "index": 0 }]] },
+		"SpeakKI Trigger": { "main": [[{ "node": "Skip Test Events", "type": "main", "index": 0 }]] },
 		"Skip Test Events": { "main": [[{ "node": "Map Call Fields", "type": "main", "index": 0 }]] },
 		"Map Call Fields": { "main": [[{ "node": "Send to Your CRM (Placeholder)", "type": "main", "index": 0 }]] }
 	},

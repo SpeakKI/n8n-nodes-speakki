@@ -16,7 +16,7 @@ import { createContext } from './helpers';
 const asExecute = (ctx: unknown) => ctx as IExecuteFunctions;
 
 describe('speakkiApiRequest', () => {
-	it('maps Speakki error responses to an English NodeApiError', async () => {
+	it('maps SpeakKI error responses to an English NodeApiError', async () => {
 		const { ctx } = createContext({
 			handler: () => ({
 				statusCode: 401,
@@ -27,9 +27,9 @@ describe('speakkiApiRequest', () => {
 		const error = await getMe(asExecute(ctx)).catch((e: unknown) => e);
 
 		expect(error).toBeInstanceOf(NodeApiError);
-		expect((error as NodeApiError).message).toBe('The Speakki API key is missing or invalid');
+		expect((error as NodeApiError).message).toBe('The SpeakKI API key is missing or invalid');
 		expect((error as NodeApiError).httpCode).toBe('401');
-		expect((error as NodeApiError).description).toContain('Speakki says: Der API-Schlüssel fehlt.');
+		expect((error as NodeApiError).description).toContain('SpeakKI says: Der API-Schlüssel fehlt.');
 	});
 
 	it('gives up after three retries on HTTP 429', async () => {
@@ -117,7 +117,7 @@ describe('endpoints', () => {
 		});
 
 		await expect(listWebhookAssistants(asExecute(ctx))).rejects.toThrow(
-			"The Speakki API key needs one of the scopes 'webhooks:read' or 'webhooks:write'",
+			"The SpeakKI API key needs one of the scopes 'webhooks:read' or 'webhooks:write'",
 		);
 	});
 });

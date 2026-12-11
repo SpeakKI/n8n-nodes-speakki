@@ -14,8 +14,8 @@ grep -rn "SPEAKKI_GITHUB_ORG\|REPLACE_WITH\|Placeholder icon" --exclude-dir=node
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `SPEAKKI_GITHUB_ORG`                       | `package.json` (`homepage`, `repository`, `bugs`), `credentials/SpeakkiApi.credentials.ts` (`documentationUrl`), `nodes/*/*.node.json` | Name deiner GitHub-Organisation                                                                                         |
 | `REPLACE_WITH_MAINTAINER_EMAIL@speakki.de` | `package.json` → `author.email`                                                                                                        | Kontaktadresse für das Paket. n8n prüft, dass Autor bzw. Maintainer auf npm und im Repo zusammenpassen.                 |
-| `"name": "Speakki"`                        | `package.json` → `author.name`, `LICENSE.md` (Copyright)                                                                               | Firmenname, wie er rechtlich korrekt lautet                                                                             |
-| Icons                                      | `icons/speakki.svg`, `icons/speakki.dark.svg`                                                                                          | Offizielles Speakki-Logo als SVG (hell und dunkel). Der Linter warnt, wenn der Kontrast zum Hintergrund zu schwach ist. |
+| `"name": "SpeakKI"`                        | `package.json` → `author.name`, `LICENSE.md` (Copyright)                                                                               | Firmenname, wie er rechtlich korrekt lautet                                                                             |
+| Icons                                      | `icons/speakki.svg`, `icons/speakki.dark.svg`                                                                                          | Offizielles SpeakKI-Logo als SVG (hell und dunkel). Der Linter warnt, wenn der Kontrast zum Hintergrund zu schwach ist. |
 | `https://api.speakki.de`                   | `credentials/SpeakkiApi.credentials.ts`, `nodes/shared/SpeakkiApi.ts` (`DEFAULT_BASE_URL`)                                             | **Prüfen:** Ist das die endgültige API-Adresse?                                                                         |
 | `https://speakki.de/docs/entwickler/`      | `README.md` (Resources)                                                                                                                | **Prüfen:** Stimmt der öffentliche Link zur Entwickler-Doku?                                                            |
 
@@ -83,28 +83,28 @@ Der zweite Befehl prüft jetzt auch Provenance und die Quellen im Repo. Lokal li
 
 ## 6. In n8n testen
 
-Bevor du einreichst, einmal in einer echten n8n-Instanz gegen die fertige Speakki-API (Staging) testen:
+Bevor du einreichst, einmal in einer echten n8n-Instanz gegen die fertige SpeakKI-API (Staging) testen:
 
 1. In n8n unter **Settings → Community Nodes** `n8n-nodes-speakki` installieren.
 2. Credential anlegen und testen. Empfohlene Scopes (entspricht der n8n-Voreinstellung im Dashboard): `calls:read`, `calls:write`, `campaigns:read`, `contacts:read`, `appointments:read`, `webhooks:read`, `webhooks:write`, `whatsapp:read`. Für den Test von `call.starting` zusätzlich `calls:control` und danach im Dashboard am Webhook die Anruf-Aktionen erlauben, sonst wirken reject/forward nicht.
-3. Beide Beispiele aus `examples/` importieren, aktivieren und in Speakki einen Testanruf auslösen.
-4. Jede Aktion des Speakki-Nodes einmal ausführen.
+3. Beide Beispiele aus `examples/` importieren, aktivieren und in SpeakKI einen Testanruf auslösen.
+4. Jede Aktion des SpeakKI-Nodes einmal ausführen.
 
 ## 7. Im Creator Portal einreichen
 
 1. Auf <https://creators.n8n.io/nodes> anmelden bzw. registrieren.
 2. Paket einreichen. Die Prüfung dauert laut n8n bis zu vier Wochen, du bekommst Mails zum Stand.
-3. n8n behält sich vor, Nodes abzulehnen, die mit eigenen kostenpflichtigen Funktionen konkurrieren. Das betrifft Speakki nach meiner Einschätzung nicht.
+3. n8n behält sich vor, Nodes abzulehnen, die mit eigenen kostenpflichtigen Funktionen konkurrieren. Das betrifft SpeakKI nach meiner Einschätzung nicht.
 
 Vorformulierte Texte (Englisch):
 
 **Short description**
 
-> Trigger n8n workflows on Speakki AI phone assistant events (calls, appointments, WhatsApp) and start outbound calls.
+> Trigger n8n workflows on SpeakKI AI phone assistant events (calls, appointments, WhatsApp) and start outbound calls.
 
 **Long description**
 
-> Speakki is an AI phone assistant for small and mid-sized businesses. It answers calls, books appointments and handles WhatsApp conversations. The Speakki Trigger registers its webhook automatically, verifies every delivery with Standard Webhooks signatures and can answer the synchronous call.starting event, so a workflow can look up the caller in a CRM and pass their name, variables or a custom greeting to the assistant before it picks up. The Speakki node starts outbound calls and reads conversations, contacts, appointments and assistants, and downloads media from WhatsApp messages.
+> SpeakKI is an AI phone assistant for small and mid-sized businesses. It answers calls, books appointments and handles WhatsApp conversations. The SpeakKI Trigger registers its webhook automatically, verifies every delivery with Standard Webhooks signatures and can answer the synchronous call.starting event, so a workflow can look up the caller in a CRM and pass their name, variables or a custom greeting to the assistant before it picks up. The SpeakKI node starts outbound calls and reads conversations, contacts, appointments and assistants, and downloads media from WhatsApp messages.
 
 **Use cases**
 
@@ -138,7 +138,7 @@ Vorformulierte Texte (Englisch):
 | Autor auf npm und im Repo gleich                                                            | offen (Platzhalter E-Mail)                                                 |
 | Eigenes Logo statt Platzhalter-Icon                                                         | offen                                                                      |
 | Abgleich mit den endgültigen API-Formen                                                     | erfüllt gegen den Vertrag (`v1.json`, Stand 09.12.2026), siehe Abschnitt 9 |
-| Test gegen die echte Speakki-API                                                            | offen (bisher nur gegen einen Mock in n8n 3.5.4)                           |
+| Test gegen die echte SpeakKI-API                                                            | offen (bisher nur gegen einen Mock in n8n 3.5.4)                           |
 
 ## 9. Abgleich mit dem Backend
 
@@ -148,15 +148,15 @@ Abgeglichen:
 
 - `GET /v1/me` liefert `{ organization: { id, name }, api_key: { prefix, name, scopes } }`. Der Credential-Test prüft nur, ob der Schlüssel gilt. Fehlt später eine Berechtigung, nennt die Fehlermeldung alle fehlenden aus `details.missing_scopes` (sonst `any_of_scopes` bzw. `required_scope`) und verweist auf „Connections > Webhooks & API“ im Dashboard (403 `insufficient_scope`). Fehlt `calls:control`, erklärt ein Zusatz, wofür der Scope da ist und warum er sensibel ist.
 - Security-Review 09.12.2026: `POST /v1/webhooks` verlangt je Ereignis den Lese-Scope (`call.*`/`outbound_*` → `calls:read`, `appointment.*` → `appointments:read`, `whatsapp.*` → `whatsapp:read`), `call.starting` zusätzlich `calls:control`. `GET /v1/webhooks/samples` prüft den Lese-Scope ebenso (der Node ruft die Route nicht auf). Credential-Hinweis und README listen die empfohlenen Scopes und beschreiben `calls:control` als optional und sensibel.
-- `allow_call_actions` (nur lesend) steht im Webhook-Typ. Ohne Freigabe im Dashboard verwirft Speakki `action`. Der Trigger zeigt bei `call.starting` einen Hinweis (Scope, Freigabe im Dashboard, nur deutsche und österreichische Ziele, keine Sonder- oder Notrufnummern); README und Beispiel-Workflow ebenso. Speakki merkt sich die Freigabe für die Production-URL; beim Neuanlegen mit derselben URL und `calls:control` ist sie gleich wieder an. Das steht im Hinweis und in der README.
+- `allow_call_actions` (nur lesend) steht im Webhook-Typ. Ohne Freigabe im Dashboard verwirft SpeakKI `action`. Der Trigger zeigt bei `call.starting` einen Hinweis (Scope, Freigabe im Dashboard, nur deutsche und österreichische Ziele, keine Sonder- oder Notrufnummern); README und Beispiel-Workflow ebenso. SpeakKI merkt sich die Freigabe für die Production-URL; beim Neuanlegen mit derselben URL und `calls:control` ist sie gleich wieder an. Das steht im Hinweis und in der README.
 - Nachtrag (Commits `5e777bd04`, `904a2ee3a`): Ereignisse mit Kontakt (`call.starting`/`started`/`ended`, `appointment.*`, `whatsapp.*`) brauchen zusätzlich `contacts:read`; `outbound_campaign.finished` braucht `campaigns:read` statt `calls:read`. Quelle im Backend: `WEBHOOK_EVENT_API_SCOPES` in `packages/contracts/src/client/api-v1.ts`. README-Tabelle und Credential-Hinweis folgen dem; seit Backend-Commit `40244f1ce` enthält die n8n-Voreinstellung im Dashboard auch `campaigns:read` (ältere n8n-Schlüssel ohne ihn scheitern beim Abonnieren von `outbound_campaign.finished` mit 403, bestehende Endpunkte laufen weiter).
 - `DELETE /v1/webhooks/{id}` geht nur mit dem Schlüssel, der den Endpunkt angelegt hat: anderer Schlüssel 403 `managed_by_other_key`, im Dashboard angelegt 403 `managed_in_dashboard`. Beide behandelt der Node gleich (stehen lassen, Warnung ins Log mit Hinweis aufs Dashboard). Damit ein Credential-Wechsel nicht an einer Wiederholung hängen bleibt, fließt ein SHA-256 des API-Schlüssels in den Idempotency-Key ein (nie im Klartext); mit neuem Schlüssel legt der Trigger einen neuen Endpunkt an, der alte muss im Dashboard gelöscht werden.
 - Allgemein: Der Node löscht ohnehin nur eigene (`source: n8n`); kommt der Code trotzdem, lässt er den Endpunkt stehen, schreibt eine Warnung ins Log und macht weiter (beim Ersetzen nach einer 200-Wiederholung bricht er mit klarer Meldung ab). Andere 403 bleiben Fehler.
 - Assistenten-Filter des Triggers kommt aus `GET /v1/webhooks/assistants` (`{ data: [{ id, name }] }`, alle Einstiegs-Assistenten, auch ohne ausgehende Anrufe). `GET /v1/assistants` nutzt nur noch „Outbound Call → Start“.
-- `POST /v1/webhooks` mit `{ url, events, name, all_assistants, assistant_ids?, source: "n8n" }` (Name höchstens 60 Zeichen). `Idempotency-Key` = `n8n-` + SHA-256 aus Workflow-ID, Node-ID, Hash des API-Schlüssels, URL, Ereignissen und Assistenten. Damit ist er je Workflow und Node stabil; die Einstellungen gehören dazu, weil Speakki bei gleichem Schlüssel den zuerst angelegten Endpunkt zurückgibt.
+- `POST /v1/webhooks` mit `{ url, events, name, all_assistants, assistant_ids?, source: "n8n" }` (Name höchstens 60 Zeichen). `Idempotency-Key` = `n8n-` + SHA-256 aus Workflow-ID, Node-ID, Hash des API-Schlüssels, URL, Ereignissen und Assistenten. Damit ist er je Workflow und Node stabil; die Einstellungen gehören dazu, weil SpeakKI bei gleichem Schlüssel den zuerst angelegten Endpunkt zurückgibt.
   - 201 mit `secret`: ID und Secret landen in den Static Data des Nodes.
   - 200 ohne Secret (Wiederholung): Stimmt die ID mit den Static Data überein und ist dort ein Secret, wird es weiter genutzt. Sonst löscht der Node den Endpunkt und legt ihn mit demselben Schlüssel neu an (der Schlüssel hängt am Endpunkt und wird beim Löschen frei).
-  - 409 `conflict` → „The Speakki webhook '<endpoint_name>' already receives 'Call Starting' for the assistant '<assistant_name>'“ mit Hinweis, was zu tun ist. 422 `limit_reached` → Meldung mit der Grenze von 20 Webhooks. 404 `assistant_not_found` → Hinweis, die Assistenten neu zu wählen.
+  - 409 `conflict` → „The SpeakKI webhook '<endpoint_name>' already receives 'Call Starting' for the assistant '<assistant_name>'“ mit Hinweis, was zu tun ist. 422 `limit_reached` → Meldung mit der Grenze von 20 Webhooks. 404 `assistant_not_found` → Hinweis, die Assistenten neu zu wählen.
 - `GET /v1/webhooks` (`{ data }` ohne `next_cursor`), `GET /v1/webhooks/{id}` (404 `not_found`), `DELETE /v1/webhooks/{id}` (`{ deleted: true }`). Webhook-Objekt in snake_case mit `all_assistants`, `assistant_ids`, `source`, `status`. Beim Aktivieren wird ein Endpunkt mit `status: auto_paused` ersetzt; einen im Dashboard pausierten lässt der Node stehen und schreibt eine Warnung ins Log. Verwaiste Endpunkte (gleiche URL, `source: n8n`) räumt er weg.
 - `GET /v1/webhooks/samples?event=` liefert `{ data: [...] }`. Der Node nutzt die Route heute nicht, die Funktion steht für spätere Musterdaten bereit.
 - Signatur nach Standard Webhooks wie umgesetzt; `speakki-event` dient als Rückfall, wenn der Body kein `event` hat.
@@ -168,5 +168,5 @@ Noch offen auf Backend-Seite (nicht im Node lösbar):
 
 - Bisher stellt das Backend nur `call.ended`, `outbound_call.finished` und `outbound_campaign.finished` wirklich zu. `call.starting`, `call.started`, `appointment.*` und `whatsapp.*` lassen sich abonnieren, kommen aber erst mit Etappe 2. Bis dahin ist der Trigger für diese Ereignisse nicht gegen echte Zustellungen getestet.
 - Der Voice-Agent setzt `variables` aus der `call.starting`-Antwort erst mit Etappe 2 als `custom.<name>` in den Prompt ein. Die README beschreibt den Zielzustand.
-- Die Entwickler-Doku (`apps/docs-speakki/.../webhooks.mdx`) nennt noch den alten Header `Speakki-Signature`.
+- Die Entwickler-Doku (`apps/docs-speakki/.../webhooks.mdx`) nennt noch den alten Header `SpeakKI-Signature`.
 - Kein Lauf gegen eine echte API-Instanz: Alles oben ist gegen den Vertrag und Unit-Tests geprüft, nicht gegen Staging.

@@ -16,7 +16,7 @@ export type Handler = (request: IHttpRequestOptions) => FakeResponse;
 
 export const NODE = {
 	id: 'node-1',
-	name: 'Speakki Trigger',
+	name: 'SpeakKI Trigger',
 	type: 'n8n-nodes-speakki.speakkiTrigger',
 	typeVersion: 1,
 	position: [0, 0] as [number, number],
@@ -87,7 +87,7 @@ export function webhookObject(fields: IDataObject): IDataObject {
 }
 
 /**
- * In-memory Speakki webhook API. Like the real one, a repeated
+ * In-memory SpeakKI webhook API. Like the real one, a repeated
  * Idempotency-Key returns the existing webhook with 200 and without secret,
  * as long as that webhook exists.
  */

@@ -27,16 +27,16 @@ function firstHeader(value: string | string[] | undefined): string | undefined {
 
 export class SpeakkiTrigger implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Speakki Trigger',
+		displayName: 'SpeakKI Trigger',
 		name: 'speakkiTrigger',
 		icon: { light: 'file:../../icons/speakki.svg', dark: 'file:../../icons/speakki.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{($parameter["events"] || []).join(", ")}}',
 		description:
-			'Starts the workflow when calls, appointments or WhatsApp messages happen in Speakki',
+			'Starts the workflow when calls, appointments or WhatsApp messages happen in SpeakKI',
 		defaults: {
-			name: 'Speakki Trigger',
+			name: 'SpeakKI Trigger',
 		},
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -67,7 +67,7 @@ export class SpeakkiTrigger implements INodeType {
 			},
 			{
 				displayName:
-					"Speakki waits for the response to 'Call Starting' before the call begins. Use a separate workflow for 'Call Starting' so other events do not slow it down.",
+					"SpeakKI waits for the response to 'Call Starting' before the call begins. Use a separate workflow for 'Call Starting' so other events do not slow it down.",
 				name: 'callStartingMixedNotice',
 				type: 'notice',
 				default: '',
@@ -100,7 +100,7 @@ export class SpeakkiTrigger implements INodeType {
 							'Answer with the JSON of the first item of the last node, for example variables, a greeting or an action to reject or forward the call',
 					},
 				],
-				description: "How to answer Speakki's 'Call Starting' request",
+				description: "How to answer SpeakKI's 'Call Starting' request",
 				displayOptions: {
 					show: {
 						events: [CALL_STARTING_EVENT],
@@ -109,7 +109,7 @@ export class SpeakkiTrigger implements INodeType {
 			},
 			{
 				displayName:
-					'Speakki waits at most 4 seconds for the response. If the workflow is slower, fails or returns invalid data, the call starts normally without your data. See the README for the response format.',
+					'SpeakKI waits at most 4 seconds for the response. If the workflow is slower, fails or returns invalid data, the call starts normally without your data. See the README for the response format.',
 				name: 'callStartingTimeoutNotice',
 				type: 'notice',
 				default: '',
@@ -122,7 +122,7 @@ export class SpeakkiTrigger implements INodeType {
 			},
 			{
 				displayName:
-					"'Call Starting' needs an API key with the scope 'calls:control'. Speakki ignores 'action' (reject or forward) until you allow call actions for this webhook once in the Speakki dashboard under Connections > Webhooks & API. Speakki remembers this for the workflow's production URL, so it stays on when n8n creates the webhook again, for example after deactivating and activating the workflow. Turning it off or deleting the webhook in the dashboard removes it. Calls can only be forwarded to German and Austrian numbers, never to special or emergency numbers.",
+					"'Call Starting' needs an API key with the scope 'calls:control'. SpeakKI ignores 'action' (reject or forward) until you allow call actions for this webhook once in the SpeakKI dashboard under Connections > Webhooks & API. SpeakKI remembers this for the workflow's production URL, so it stays on when n8n creates the webhook again, for example after deactivating and activating the workflow. Turning it off or deleting the webhook in the dashboard removes it. Calls can only be forwarded to German and Austrian numbers, never to special or emergency numbers.",
 				name: 'callStartingActionsNotice',
 				type: 'notice',
 				default: '',
@@ -156,7 +156,7 @@ export class SpeakkiTrigger implements INodeType {
 						type: 'boolean',
 						default: true,
 						description:
-							'Whether to reject requests without a valid Speakki signature. Only turn this off for debugging.',
+							'Whether to reject requests without a valid SpeakKI signature. Only turn this off for debugging.',
 					},
 				],
 			},
@@ -198,7 +198,7 @@ export class SpeakkiTrigger implements INodeType {
 				rawBody: this.getRequestObject().rawBody,
 			});
 			if (!result.valid) {
-				this.logger.warn(`Speakki Trigger rejected a request: ${result.reason}`);
+				this.logger.warn(`SpeakKI Trigger rejected a request: ${result.reason}`);
 				const res = this.getResponseObject();
 				res.status(401).json({ message: 'Invalid signature' });
 				return { noWebhookResponse: true };

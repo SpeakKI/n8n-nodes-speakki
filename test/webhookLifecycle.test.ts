@@ -123,11 +123,11 @@ describe('create', () => {
 
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect((error as Error).message).toBe(
-			'Speakki returned a webhook that n8n is not allowed to replace',
+			'SpeakKI returned a webhook that n8n is not allowed to replace',
 		);
 	});
 
-	it('keeps the stored secret when Speakki replays the same webhook (200)', async () => {
+	it('keeps the stored secret when SpeakKI replays the same webhook (200)', async () => {
 		const server = createWebhookServer();
 		const first = createContext({
 			handler: server.handler,
@@ -200,7 +200,7 @@ describe('create', () => {
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect((error as NodeApiError).httpCode).toBe('409');
 		expect((error as Error).message).toBe(
-			"The Speakki webhook 'Make Lookup' already receives 'Call Starting' for the assistant 'Empfang'",
+			"The SpeakKI webhook 'Make Lookup' already receives 'Call Starting' for the assistant 'Empfang'",
 		);
 		expect((error as NodeApiError).description).toContain('only one webhook per assistant');
 		expect(staticData.webhookId).toBeUndefined();
@@ -222,7 +222,7 @@ describe('create', () => {
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect((error as NodeApiError).httpCode).toBe('422');
 		expect((error as Error).message).toBe(
-			'Your Speakki organization has reached the maximum number of webhooks',
+			'Your SpeakKI organization has reached the maximum number of webhooks',
 		);
 		expect((error as NodeApiError).description).toContain('up to 20 webhooks');
 	});
@@ -245,7 +245,7 @@ describe('create', () => {
 		});
 
 		await expect(createSpeakkiWebhook(asHook(ctx))).rejects.toThrow(
-			"The Speakki API key is missing the scope 'webhooks:write'",
+			"The SpeakKI API key is missing the scope 'webhooks:write'",
 		);
 	});
 
@@ -275,7 +275,7 @@ describe('create', () => {
 
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error.message).toBe(
-			"The Speakki API key is missing the scopes 'calls:read', 'calls:control'",
+			"The SpeakKI API key is missing the scopes 'calls:read', 'calls:control'",
 		);
 		expect(error.description).toContain('Connections > Webhooks & API');
 		expect(error.description).toContain("'calls:control' is needed for the Call Starting event");
@@ -290,7 +290,7 @@ describe('create', () => {
 		});
 
 		await expect(createSpeakkiWebhook(asHook(ctx))).rejects.toThrow(
-			'Speakki did not return the webhook ID and signing secret',
+			'SpeakKI did not return the webhook ID and signing secret',
 		);
 		expect(staticData.webhookId).toBeUndefined();
 	});
@@ -389,7 +389,7 @@ describe('checkExists', () => {
 		expect(server.webhooks.has('wh_7')).toBe(false);
 	});
 
-	it('replaces a webhook that Speakki paused after failed deliveries', async () => {
+	it('replaces a webhook that SpeakKI paused after failed deliveries', async () => {
 		const server = createWebhookServer([{ ...existing, status: 'auto_paused' }]);
 		const { ctx, staticData } = createContext({
 			handler: server.handler,
@@ -414,7 +414,7 @@ describe('checkExists', () => {
 		expect(ctx.logger.warn).toHaveBeenCalled();
 	});
 
-	it('replaces a stored webhook even if Speakki refuses to delete it', async () => {
+	it('replaces a stored webhook even if SpeakKI refuses to delete it', async () => {
 		const server = createWebhookServer([{ ...existing, source: 'manual' }]);
 		const { ctx, staticData } = createContext({
 			handler: server.handler,
@@ -486,7 +486,7 @@ describe('delete', () => {
 		expect(server.webhooks.has('wh_7')).toBe(true);
 		expect(staticData).toEqual({});
 		expect(ctx.logger.warn).toHaveBeenCalledWith(
-			expect.stringContaining('different Speakki API key'),
+			expect.stringContaining('different SpeakKI API key'),
 			{ webhookId: 'wh_7' },
 		);
 	});
@@ -535,7 +535,7 @@ describe('delete', () => {
 		expect(staticData).toEqual({});
 	});
 
-	it('keeps the ID and logs when Speakki fails', async () => {
+	it('keeps the ID and logs when SpeakKI fails', async () => {
 		const server = createWebhookServer([{ id: 'wh_7', url: URL, events: ['call.ended'] }]);
 		server.failDeleteWith({
 			statusCode: 500,
